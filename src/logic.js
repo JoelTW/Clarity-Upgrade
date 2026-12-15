@@ -151,6 +151,9 @@
     if (over.length) {
       values.lamps_over = over.map((id) => id.slice(1)).join(' and ');
       values.lamps_over_counts = over.map((id) => values[id]).join(' and ');
+      const nm = over.map((id) => id.slice(1) + 'nm').join(' and ');
+      values.lamp_exceeds = nm + (over.length > 1 ? ' lamp counts exceed' : ' lamp count exceeds');
+      values.lamp_is_high = nm + (over.length > 1 ? ' lamp counts are high' : ' lamp count is high');
     }
     return values;
   }
@@ -204,7 +207,7 @@
   function summaryCards(state, config) {
     const values = buildValues(state, config);
     const flags = lineFlags(state, config);
-    return config.templates.map((t) => {
+    return config.templates.filter((t) => !t.when || flags[t.when]).map((t) => {
       const r = renderLines(t.lines, values, flags);
       return { id: t.id, title: t.title, where: t.where, text: r.text, missing: r.missing, blocked: r.missing.length > 0 };
     });

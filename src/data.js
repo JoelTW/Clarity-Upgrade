@@ -153,6 +153,21 @@
         id: 'assetRevision', title: 'Software Asset Revision', where: 'Salesforce field: SOFTWARE ASSET REVISION',
         lines: [{ t: 'GUI {{gui_final}} SYS {{sys_final}} POW {{pow_final}} MFC {{mfc_final}} HP {{hp_final}}' }],
       },
+      {
+        id: 'chatter', title: 'Work Order chatter: Tech Support', where: 'Post in Work Order chatter', when: 'lampOver',
+        lines: [
+          { t: '@[Tech Support] The software on this system was upgraded and the system is operational. However I noticed that the {{lamp_exceeds}} 900,000 pulses. Please contact the customer to set up a routine service call. Lamp counts:' },
+          { t: '' },
+          { t: '755nm Lamp Count: {{l755}}' },
+          { t: '1064 Lamp Count: {{l1064}}' },
+        ],
+      },
+      {
+        id: 'customerScript', title: 'What to tell the customer', where: 'Say this to the customer (not for Salesforce)', when: 'lampOver',
+        lines: [
+          { t: 'I noticed that the {{lamp_is_high}} so I flagged it with our technical support team. You can still use the system, but they\'ll reach out to you directly about the next steps to install replacement bulbs.' },
+        ],
+      },
     ],
 
     // Shown on the last step for quick reference.

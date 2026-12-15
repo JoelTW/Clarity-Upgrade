@@ -149,7 +149,7 @@
     const over = L.lampFlags(state.lamps, CONFIG.lampThresholds);
     return '<section class="card"><label class="q" for="customer">Customer contact name</label>' +
       '<input type="text" id="customer" autocomplete="off" data-field="customer" value="' + esc(state.customer) + '"></section>' +
-      (over.length ? '<div class="callout">Lamp count over 900,000. Use Salesforce and Chat at Tech Support to report the lamp replacement request.</div>' : '') +
+      (over.length ? '<div class="callout">Lamp count over 900,000. Copy the chatter post below into the Work Order chatter, and tell the customer what is on the last card.</div>' : '') +
       '<div id="cards">' + cardsHtml(cards) + '</div>' +
       '<details class="card"><summary class="q">Customer questions</summary><dl class="faq">' +
       (CONFIG.customerQuestions || []).map((x) => '<dt>' + esc(x.q) + '</dt><dd>' + esc(x.a) + '</dd>').join('') +

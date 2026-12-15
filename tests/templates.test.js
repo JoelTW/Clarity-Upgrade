@@ -17,7 +17,7 @@ function job(over = {}) {
 const card = (state, id) => summaryCards(state, CONFIG).find((c) => c.id === id);
 
 test('three cards in Salesforce field order', () => {
-  assert.deepEqual(summaryCards(job(), CONFIG).map((c) => c.id), ['feUpdate', 'feResolution', 'assetRevision']);
+  assert.deepEqual(summaryCards(job({ lamps: { l1064: '1000', l755: '2000' } }), CONFIG).map((c) => c.id), ['feUpdate', 'feResolution', 'assetRevision']);
 });
 
 test('software asset revision uses the final versions', () => {
@@ -103,4 +103,25 @@ test('GUI already current says verified, not upgraded', () => {
   const t = card(job({ versions: { sys: '1.08', pow: '1.06', mfc: '1.04', hp: '1.05', gui: '1.13' } }), 'feResolution').text;
   assert.match(t, /^4\. Verified GUI at 1\.13 and added sig file\. Set new password to XXXXXX/m);
   assert.doesNotMatch(t, /Upgraded GUI/);
+});
+
+test('no lamp over 900K means no chatter or customer script cards', () => {
+  const ids = summaryCards(job({ lamps: { l1064: '1000', l755: '2000' } }), CONFIG).map((c) => c.id);
+  assert.deepEqual(ids, ['feUpdate', 'feResolution', 'assetRevision']);
+});
+
+test('one lamp over 900K adds the chatter post and customer script for it', () => {
+  const cards = summaryCards(job(), CONFIG);
+  assert.deepEqual(cards.map((c) => c.id), ['feUpdate', 'feResolution', 'assetRevision', 'chatter', 'customerScript']);
+  const chatter = cards[3].text;
+  assert.match(chatter, /^@\[Tech Support\] The software on this system was upgraded and the system is operational\. However I noticed that the 1064nm lamp count exceeds 900,000 pulses\./);
+  assert.match(chatter, /755nm Lamp Count: 412,000\n1064 Lamp Count: 923,872$/);
+  assert.match(cards[4].text, /^I noticed that the 1064nm lamp count is high so I flagged it/);
+  assert.match(cards[4].text, /You can still use the system/);
+});
+
+test('both lamps over 900K are named together in plural', () => {
+  const cards = summaryCards(job({ lamps: { l1064: '923872', l755: '901000' } }), CONFIG);
+  assert.match(cards[3].text, /the 755nm and 1064nm lamp counts exceed 900,000 pulses/);
+  assert.match(cards[4].text, /the 755nm and 1064nm lamp counts are high/);
 });
