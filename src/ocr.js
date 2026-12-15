@@ -27,6 +27,7 @@
           corePath: abs('vendor/tesseract/core'),
           langPath: abs('vendor/tesseract/lang'),
           workerBlobURL: false,
+          gzip: false,
           logger: (m) => {
             if (!onProgress) return;
             if (m.status === 'recognizing text') onProgress('Reading photo… ' + Math.round(m.progress * 100) + '%');
