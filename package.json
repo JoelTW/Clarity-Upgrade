@@ -1,0 +1,5 @@
+{
+  "name": "clarity-ii-upgrade-assistant",
+  "private": true,
+  "scripts": { "test": "node --test tests/*.test.js" }
+}
