@@ -15,7 +15,7 @@
   };
 
   function fresh() {
-    return { step: 'versions', versions: {}, after: {}, lamps: {}, noErrors: null, uses134A: null,
+    return { step: 'versions', versions: {}, after: {}, lamps: {}, noErrors: null, uses134A: null, bootOk: null, customer: '',
       checks: {}, comments: {}, ticks: {}, fromPhoto: [] };
   }
   function load() {
@@ -102,7 +102,13 @@
         '<div class="choice" role="group" aria-labelledby="q-' + item.key + '">' +
         '<button type="button" id="' + item.key + '-yes" data-answer="' + item.key + '" data-value="yes" aria-pressed="' + (v === true) + '">Yes</button>' +
         '<button type="button" id="' + item.key + '-no" data-answer="' + item.key + '" data-value="no" aria-pressed="' + (v === false) + '">No</button>' +
-        '</div></div></li>';
+        '</div>' +
+        (item.commentOn === 'no' && v === false
+          ? (item.help ? '<div class="callout">' + esc(item.help) + '</div>' : '') +
+            '<label class="muted" for="cm-' + item.commentKey + '">' + esc(item.commentLabel) + '</label>' +
+            '<textarea id="cm-' + item.commentKey + '" data-field="comment-' + item.commentKey + '">' + esc(state.comments[item.commentKey]) + '</textarea>'
+          : '') +
+        '</div></li>';
     }
     if (item.type === 'check') {
       const v = state.checks[item.key];
@@ -140,17 +146,28 @@
 
   function summaryBody() {
     const cards = L.summaryCards(state, CONFIG);
+    const over = L.lampFlags(state.lamps, CONFIG.lampThresholds);
+    return '<section class="card"><label class="q" for="customer">Customer contact name</label>' +
+      '<input type="text" id="customer" autocomplete="off" data-field="customer" value="' + esc(state.customer) + '"></section>' +
+      (over.length ? '<div class="callout">Lamp count over 900,000. Use Salesforce and Chat at Tech Support to report the lamp replacement request.</div>' : '') +
+      '<div id="cards">' + cardsHtml(cards) + '</div>' +
+      '<details class="card"><summary class="q">Customer questions</summary><dl class="faq">' +
+      (CONFIG.customerQuestions || []).map((x) => '<dt>' + esc(x.q) + '</dt><dd>' + esc(x.a) + '</dd>').join('') +
+      '</dl></details>' +
+      '<div class="row-end"><button type="button" class="btn outline" id="newJob">Start a new upgrade</button></div>';
+  }
+
+  function cardsHtml(cards) {
     return cards.map((c) =>
       '<section class="card"><div class="note-head"><div><div class="note-title">' + esc(c.title) + '</div>' +
-      '<div class="muted">' + esc(c.where) + (c.draft ? ' · <span class="draft">Draft wording</span>' : '') + '</div></div>' +
+      '<div class="muted">' + esc(c.where) + '</div></div>' +
       (c.blocked ? '' : '<button type="button" class="btn primary small row" data-copy="' + esc(c.id) + '">' + ICON.copy + '<span>Copy</span></button>') +
       '</div>' +
-      (c.blocked ? '<p class="muted">Still needed before this note can be copied:</p><ul class="missing">' +
+      (c.blocked ? '<p class="muted">Still needed before this can be copied:</p><ul class="missing">' +
         c.missing.map((k) => '<li>' + esc(L.missingLabel(k)) + '</li>').join('') + '</ul>' : '') +
       '<pre class="note" id="note-' + esc(c.id) + '">' + esc(c.text) + '</pre>' +
       '<p class="muted" id="hint-' + esc(c.id) + '" hidden>Copy was blocked here. The text is selected: press and hold it, then choose Copy.</p>' +
-      '</section>').join('') +
-      '<div class="row-end"><button type="button" class="btn outline" id="newJob">Start a new upgrade</button></div>';
+      '</section>').join('');
   }
 
   // ---------- render ----------
@@ -163,7 +180,7 @@
       '<span class="dot">' + (k < i ? '✓' : k + 1) + '</span>' + esc(s.title) + '</li>').join('');
 
     let body = '<div><h1>' + esc(step.title) + '</h1>' + (step.intro ? '<p class="intro">' + esc(step.intro) + '</p>' : '') + '</div>';
-    if (step.capture === 'versions') body += versionsBody();
+    if (step.capture === 'versions') body += itemsBody(step) + versionsBody();
     else if (step.capture === 'summary') body += summaryBody();
     else {
       if (step.items.some((it) => it.type === 'tick') && step.id !== 'firmware') {
@@ -292,8 +309,10 @@
     } else if (f.startsWith('a-')) state.after[f.slice(2)] = v;
     else if (f.startsWith('lamp-')) state.lamps[f.slice(5)] = v;
     else if (f.startsWith('comment-')) state.comments[f.slice(8)] = v;
+    else if (f === 'customer') state.customer = v;
     save();
     refreshLive();
+    if (f === 'customer' && $('cards')) $('cards').innerHTML = cardsHtml(L.summaryCards(state, CONFIG));
   });
 
   $('main').addEventListener('change', (e) => {
@@ -317,6 +336,8 @@
     if (b.dataset.answer) {
       state[b.dataset.answer] = b.dataset.value === 'yes';
       save(); render(b.id);
+      const q = current().step.items.find((it) => it.key === b.dataset.answer);
+      if (q && q.commentOn === 'no' && state[q.key] === false && $('cm-' + q.commentKey)) $('cm-' + q.commentKey).focus();
     } else if (b.dataset.check) {
       const k = b.dataset.check;
       state.checks[k] = state.checks[k] === b.dataset.value ? null : b.dataset.value;

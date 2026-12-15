@@ -14,20 +14,24 @@
   const CONFIG = {
     components: [
       { id: 'sys', label: 'ML System FW', min: '1.08', match: ['system'], kind: 'fw' },
+      { id: 'pow', label: 'POW FW', min: '1.06', match: ['pow'], kind: 'fw' },
       { id: 'mfc', label: 'ML16 MFC FW', min: '1.04', match: ['mfc'], kind: 'fw' },
       { id: 'hp', label: 'ML16 Handpiece FW', min: '1.05', match: ['handpiece'], kind: 'fw' },
       { id: 'gui', label: 'ML GUI', min: '1.13', match: ['gui'], kind: 'gui' },
     ],
 
-    // Lamp counts at or over these trigger the tech support bulb note.
-    // null = not set yet, so the note never triggers.
-    lampThresholds: { l1064: null, l755: null },
+    // Lamp counts at or over these add the lamp-change line to FE Resolution.
+    lampThresholds: { l1064: 900000, l755: 900000 },
 
     steps: [
       {
         id: 'versions', title: 'Version check', capture: 'versions',
         intro: 'Start the machine and enter service mode. Then photograph the version screen and check each value it reads.',
-        items: [],
+        items: [
+          { type: 'question', key: 'bootOk', text: 'Did the system turn on with no errors?',
+            commentOn: 'no', commentKey: 'boot', commentLabel: 'What error showed? (required for the note)',
+            help: 'Inform the customer immediately, then call Jesse, Mark, or Bernie.' },
+        ],
       },
       {
         id: 'firmware', title: 'Firmware upgrade', capture: 'after:fw', showIf: 'fwLow',
@@ -68,7 +72,7 @@
         id: 'icd', title: 'ICD auto activation',
         items: [
           { type: 'tick', text: 'In User Mode, press the ICD spray icon. Set Pre, Delay and Post to 5 ms each, and turn the ICD off.' },
-          { type: 'question', key: 'uses134A', text: 'Is the customer still using the 134A canister?' },
+          { type: 'question', key: 'uses134A', text: 'Is the customer still using the 134A canister (red cap)? No means 1234EZ.' },
           { type: 'tick', showIf: 'uses134A', text: 'Go into Service Mode, then the "device set" tab.' },
           { type: 'tick', showIf: 'uses134A', text: 'In the options box on the right, check "Enable ICD Gas Type setting".' },
           { type: 'tick', showIf: 'uses134A', text: 'In ICD Can Setup, select 134 A and make sure "amount" is 360.' },
@@ -118,38 +122,47 @@
       { id: 'summary', title: 'Copy into Salesforce', capture: 'summary', items: [] },
     ],
 
-    // Note templates. {{key}} is replaced from the job; see buildValues in logic.js.
-    // DRAFT WORDING until Joel sends the real templates.
+    // One card per Salesforce field, in field order. {{key}} comes from
+    // buildValues in logic.js. `num` lines are numbered in order; a line with
+    // `when` appears only when that condition holds (uses134A, lampOver, ...).
     templates: [
       {
-        id: 'workOrder', title: 'Work order note', where: 'Work order › notes', when: 'always',
-        draft: true,
-        body: [
-          'Clarity II upgrade completed.',
-          'ML System FW: {{sys_line}}',
-          'ML16 MFC FW: {{mfc_line}}',
-          'ML16 Handpiece FW: {{hp_line}}',
-          'ML GUI: {{gui_line}}',
-          'No errors after firmware upgrade: {{no_errors}}',
-          'Migrated back to 134A canister: {{migrated_134a}}',
-          'ICD auto activation (10/10/10): {{icd_check}}',
-          'High fluence pop-up 1064nm: {{fluence_1064}}',
-          'High fluence pop-up 755nm: {{fluence_755}}',
-          'User verification 1064nm: {{verify_1064}}',
-          'User verification 755nm: {{verify_755}}',
-          '1064nm lamp count: {{l1064}}',
-          '755nm lamp count: {{l755}}',
-        ].join('\n'),
+        id: 'feUpdate', title: 'FE Update', where: 'Salesforce field: FE UPDATE',
+        lines: [{ t: '{{gui_update}} - {{as_found}}' }],
       },
       {
-        id: 'bulbFollowUp', title: 'Tech support: bulb follow-up', where: 'Work order › note to tech support', when: 'lampFlag',
-        draft: true,
-        body: [
-          'Please follow up with the customer about a bulb update.',
-          '1064nm lamp count: {{l1064}}',
-          '755nm lamp count: {{l755}}',
-        ].join('\n'),
+        id: 'feResolution', title: 'FE Resolution', where: 'Salesforce field: FE RESOLUTION',
+        lines: [
+          { num: true, t: 'Verified customer ICD Canisters. Customer currently using {{canister}} ICD.' },
+          { num: true, t: 'Added 1234EZ label to the system.' },
+          { num: true, t: 'Verified System FW - SYS {{sys_final}}, POW {{pow_final}} HP {{hp_final}}, MFC {{mfc_final}}' },
+          { num: true, when: 'guiLow', t: 'Upgraded GUI to {{gui_final}} and added sig file. Set new password to XXXXXX and informed customer of new password.' },
+          { num: true, when: 'guiCurrent', t: 'Verified GUI at {{gui_final}} and added sig file. Set new password to XXXXXX and informed customer of new password.' },
+          { num: true, t: 'Copied and pasted the new "ML16_PulseWidthSetup755.csv" and "ML16_PulseWidthSetup1064.csv" to the Run folder' },
+          { num: true, t: 'Adjusted internal settings: add lamp count exceeded message, add High Fluence message, a removed change password message.' },
+          { num: true, t: 'Performed operational verification of ICD, and high fluence message for Alex and Yag.{{ops_note}}' },
+          { num: true, t: 'Performed energy operational verification.{{energy_note}}' },
+          { num: true, t: 'Spoke with {{customer}} and provided them with PRD Document that instructs them how to change the ICD from 134A to 1234EZ on the screen.' },
+          { num: true, t: 'Ensure ICD setting were set to the original settings.' },
+          { num: true, when: 'uses134A', t: 'Following the software upgrade, the ICD setting displayed 1234ze. The customer was still using a red cap 134A canister, so I changed the ICD setting back to 134A to match the canister in use. And verified that the \u201cAmount\u201d is set to 360g' },
+          { when: 'lampOver', t: 'Found lamp counts are over 900K pulses on ({{lamps_over}}) actual count {{lamps_over_counts}}. Advised {{customer}} that I have contacted Technical Support about scheduling a lamp change.' },
+          { num: true, t: '755 Lamp Count: {{l755}} 1064 Lamp Count: {{l1064}}' },
+        ],
       },
+      {
+        id: 'assetRevision', title: 'Software Asset Revision', where: 'Salesforce field: SOFTWARE ASSET REVISION',
+        lines: [{ t: 'GUI {{gui_final}} SYS {{sys_final}} POW {{pow_final}} MFC {{mfc_final}} HP {{hp_final}}' }],
+      },
+    ],
+
+    // Shown on the last step for quick reference.
+    customerQuestions: [
+      { q: 'Lamp count exceeds 900,000 on Alex or Yag (or both)', a: 'Use Salesforce and Chat at Tech Support to report and handle the lamp replacement request.' },
+      { q: 'Error code appears at boot-up', a: 'Inform the customer immediately, then call Jesse, Mark, or Bernie.' },
+      { q: 'Customer requests additional service on their unit', a: 'Use Salesforce and Chat at Tech Support to initiate the service request.' },
+      { q: 'Customer asks clinical settings questions', a: 'Direct the customer to contact our clinical support line.' },
+      { q: 'Customer asks about service contract renewal', a: 'Have the customer contact our Contract Administration team.' },
+      { q: 'Customer needs to order new Cryogen', a: 'Instruct the customer to order via our eCommerce site or call our Service Administration team.' },
     ],
   };
 

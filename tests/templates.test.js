@@ -1,89 +1,106 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const CONFIG = require('../src/data.js');
-const { buildValues, renderTemplate, summaryCards, missingLabel } = require('../src/logic.js');
+const { buildValues, renderLines, summaryCards, missingLabel } = require('../src/logic.js');
 
 function job(over = {}) {
   return {
-    versions: { sys: '1.06', mfc: '1.04', hp: '1.05', gui: '1.13' },
-    after: { sys: '1.08' },
-    lamps: { l1064: '18420', l755: '9115' },
-    noErrors: true,
-    uses134A: true,
+    versions: { sys: '1.06', pow: '1.06', mfc: '1.04', hp: '1.05', gui: '1.11' },
+    after: { sys: '1.08', gui: '1.13' },
+    lamps: { l1064: '923872', l755: '412000' },
+    bootOk: true, noErrors: true, uses134A: true, customer: 'Dana Smith',
     checks: { icd: 'pass', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass', verify755: 'pass' },
     comments: {},
     ...over,
   };
 }
+const card = (state, id) => summaryCards(state, CONFIG).find((c) => c.id === id);
 
-test('an upgraded component shows before and after', () => {
-  assert.equal(buildValues(job(), CONFIG).sys_line, '1.06 → 1.08');
+test('three cards in Salesforce field order', () => {
+  assert.deepEqual(summaryCards(job(), CONFIG).map((c) => c.id), ['feUpdate', 'feResolution', 'assetRevision']);
 });
 
-test('a current component shows no change', () => {
-  assert.equal(buildValues(job(), CONFIG).mfc_line, '1.04 (no change)');
+test('software asset revision uses the final versions', () => {
+  assert.equal(card(job(), 'assetRevision').text, 'GUI 1.13 SYS 1.08 POW 1.06 MFC 1.04 HP 1.05');
 });
 
-test('an after-version from a hidden step is ignored', () => {
-  const v = buildValues(job({ after: { sys: '1.08', gui: '1.20' } }), CONFIG);
-  assert.equal(v.gui_line, '1.13 (no change)');
+test('FE update says GUI upgrade needed and the as-found state', () => {
+  assert.equal(card(job(), 'feUpdate').text, 'GUI 1.13 Upgrade needed - As found system turns on with no errors.');
 });
 
-test('a low component with no after-version is missing', () => {
-  assert.equal(buildValues(job({ after: {} }), CONFIG).sys_line, undefined);
+test('FE update reports a boot error with the comment', () => {
+  const t = card(job({ bootOk: false, comments: { boot: 'E12 on startup' } }), 'feUpdate').text;
+  assert.match(t, /As found system shows an error at boot: E12 on startup\./);
 });
 
-test('no-errors line reads N/A when no firmware upgrade ran', () => {
-  const v = buildValues(job({ versions: { sys: '1.08', mfc: '1.04', hp: '1.05', gui: '1.13' }, noErrors: null }), CONFIG);
-  assert.equal(v.no_errors, 'N/A (no firmware upgrade)');
+test('FE update when GUI is already current', () => {
+  const t = card(job({ versions: { sys: '1.08', pow: '1.06', mfc: '1.04', hp: '1.05', gui: '1.13' } }), 'feUpdate').text;
+  assert.match(t, /^GUI already at 1\.13, no upgrade needed/);
 });
 
-test('renderTemplate fills keys and lists the missing ones', () => {
-  assert.deepEqual(renderTemplate('A {{a}} B {{b}}', { a: '1' }), { text: 'A 1 B {{b}}', missing: ['b'] });
+test('resolution with 134A includes the switch-back line and renumbers', () => {
+  const t = card(job(), 'feResolution').text;
+  assert.match(t, /^1\. Verified customer ICD Canisters\. Customer currently using 134A ICD\./m);
+  assert.match(t, /^3\. Verified System FW - SYS 1\.08, POW 1\.06 HP 1\.05, MFC 1\.04$/m);
+  assert.match(t, /^9\. Spoke with Dana Smith and provided them with PRD Document/m);
+  assert.match(t, /^11\. Following the software upgrade, the ICD setting displayed 1234ze\./m);
+  assert.match(t, /^12\. 755 Lamp Count: 412,000 1064 Lamp Count: 923,872$/m);
 });
 
-test('a missing lamp count blocks the work order note', () => {
-  const card = summaryCards(job({ lamps: { l1064: '18420', l755: '' } }), CONFIG).find((c) => c.id === 'workOrder');
-  assert.deepEqual(card.missing, ['l755']);
-  assert.equal(card.blocked, true);
+test('resolution with 1234EZ drops the 134A line and numbers the lamp line 11', () => {
+  const t = card(job({ uses134A: false }), 'feResolution').text;
+  assert.match(t, /Customer currently using 1234EZ ICD\./);
+  assert.doesNotMatch(t, /Following the software upgrade/);
+  assert.match(t, /^11\. 755 Lamp Count:/m);
 });
 
-test('a Fail without a comment blocks the note', () => {
-  const card = summaryCards(job({ checks: { icd: 'fail', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass', verify755: 'pass' } }), CONFIG)[0];
-  assert.deepEqual(card.missing, ['icd_check']);
-  assert.equal(card.blocked, true);
-  assert.match(missingLabel('icd_check'), /comment/i);
+test('lamp over 900K adds the tech support line for that lamp only', () => {
+  const t = card(job(), 'feResolution').text;
+  assert.match(t, /Found lamp counts are over 900K pulses on \(1064\) actual count 923,872\. Advised Dana Smith that I have contacted Technical Support about scheduling a lamp change\./);
+  assert.doesNotMatch(card(job({ lamps: { l1064: '899999', l755: '1000' } }), 'feResolution').text, /over 900K/);
 });
 
-test('a Fail with a comment is written into the note', () => {
-  const card = summaryCards(job({ checks: { icd: 'fail', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass', verify755: 'pass' }, comments: { icd: 'Stayed at 5/5/5' } }), CONFIG)[0];
-  assert.equal(card.blocked, false);
-  assert.match(card.text, /ICD auto activation \(10\/10\/10\): Fail: Stayed at 5\/5\/5/);
+test('both lamps over 900K are both named', () => {
+  const t = card(job({ lamps: { l1064: '923872', l755: '901000' } }), 'feResolution').text;
+  assert.match(t, /over 900K pulses on \(755 and 1064\) actual count 901,000 and 923,872\./);
 });
 
-test('the complete job gives one unblocked work order note', () => {
-  const cards = summaryCards(job(), CONFIG);
-  assert.deepEqual(cards.map((c) => [c.id, c.blocked]), [['workOrder', false]]);
-  assert.match(cards[0].text, /Migrated back to 134A canister: Yes/);
+test('a failed check is noted on its line', () => {
+  const t = card(job({ checks: { icd: 'fail', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass', verify755: 'fail' },
+    comments: { icd: 'Stayed at 5/5/5', verify755: 'Error at 300/22' } }), 'feResolution').text;
+  assert.match(t, /^7\. Performed operational verification of ICD, and high fluence message for Alex and Yag\. Issue found: ICD: Stayed at 5\/5\/5\.$/m);
+  assert.match(t, /^8\. Performed energy operational verification\. Issue found: 755nm: Error at 300\/22\.$/m);
 });
 
-test('the bulb note appears only when a lamp count trips its threshold', () => {
-  const cfg = { ...CONFIG, lampThresholds: { l1064: 15000, l755: null } };
-  assert.deepEqual(summaryCards(job(), cfg).map((c) => c.id), ['workOrder', 'bulbFollowUp']);
+test('a Fail without a comment blocks the resolution', () => {
+  const c = card(job({ checks: { icd: 'fail', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass', verify755: 'pass' } }), 'feResolution');
+  assert.equal(c.blocked, true);
+  assert.deepEqual(c.missing, ['ops_note']);
+  assert.match(missingLabel('ops_note'), /comment/i);
 });
 
-test('user verification results are written into the work order note', () => {
-  const card = summaryCards(job({ checks: { icd: 'pass', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass', verify755: 'fail' }, comments: { verify755: 'Error at 300 ms / 22 J' } }), CONFIG)[0];
-  assert.match(card.text, /User verification 1064nm: Pass/);
-  assert.match(card.text, /User verification 755nm: Fail: Error at 300 ms \/ 22 J/);
-});
-
-test('a missing user verification result blocks the note', () => {
-  const card = summaryCards(job({ checks: { icd: 'pass', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass' } }), CONFIG)[0];
-  assert.deepEqual(card.missing, ['verify_755']);
+test('missing customer name blocks only the resolution', () => {
+  const s = job({ customer: '' });
+  assert.deepEqual(card(s, 'feResolution').missing, ['customer']);
+  assert.equal(card(s, 'assetRevision').blocked, false);
 });
 
 test('an after-version still below minimum is not accepted as upgraded', () => {
-  const v = buildValues(job({ after: { sys: '1.07' } }), CONFIG);
-  assert.equal(v.sys_line, undefined);
+  assert.equal(buildValues(job({ after: { sys: '1.07', gui: '1.13' } }), CONFIG).sys_final, undefined);
+});
+
+test('an after-version from a hidden step is ignored', () => {
+  const v = buildValues(job({ versions: { sys: '1.08', pow: '1.06', mfc: '1.04', hp: '1.05', gui: '1.13' }, after: { gui: '1.20' } }), CONFIG);
+  assert.equal(v.gui_final, '1.13');
+});
+
+test('renderLines skips lines whose condition is off and numbers the rest', () => {
+  const lines = [{ t: 'A {{a}}', num: true }, { t: 'B', num: true, when: 'x' }, { t: 'C', num: true }, { t: 'D' }];
+  assert.deepEqual(renderLines(lines, { a: '1' }, { x: false }), { text: '1. A 1\n2. C\nD', missing: [] });
+});
+
+test('GUI already current says verified, not upgraded', () => {
+  const t = card(job({ versions: { sys: '1.08', pow: '1.06', mfc: '1.04', hp: '1.05', gui: '1.13' } }), 'feResolution').text;
+  assert.match(t, /^4\. Verified GUI at 1\.13 and added sig file\. Set new password to XXXXXX/m);
+  assert.doesNotMatch(t, /Upgraded GUI/);
 });

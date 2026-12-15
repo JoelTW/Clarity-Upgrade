@@ -103,90 +103,117 @@
   }
 
   function clean(v) { return v == null ? '' : String(v).trim(); }
+  function commas(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
-  function checkText(result, comment) {
-    if (result === 'pass') return 'Pass';
-    if (result === 'fail' && clean(comment)) return 'Fail: ' + clean(comment);
-    return undefined;
+  // Pass/Fail results -> '' when all passed, ' Issue found: A: x; B: y.' when
+  // some failed with comments, undefined (missing) when any is unanswered or a
+  // Fail has no comment.
+  function issueNote(pairs, checks, comments) {
+    const issues = [];
+    for (const [key, label] of pairs) {
+      if (checks[key] === 'pass') continue;
+      if (checks[key] === 'fail' && clean(comments[key])) { issues.push(label + ': ' + clean(comments[key])); continue; }
+      return undefined;
+    }
+    return issues.length ? ' Issue found: ' + issues.join('; ') + '.' : '';
   }
 
-  // Job state -> flat values for templates. A key left undefined is missing.
+  // Job state -> flat values for the note templates. Undefined = missing.
   function buildValues(state, config) {
     const versions = state.versions || {}, after = state.after || {};
     const status = checkVersions(versions, config.components);
     const cond = conditions(config, state);
     const values = {};
     for (const c of config.components) {
-      const before = clean(versions[c.id]);
       const ranUpgrade = c.kind === 'fw' ? cond.fwLow : cond.guiLow;
-      if (status[c.id] === 'ok') values[c.id + '_line'] = before + ' (no change)';
-      else if (status[c.id] === 'low' && ranUpgrade &&
-        checkVersions({ [c.id]: after[c.id] }, [c])[c.id] === 'ok') {
-        values[c.id + '_line'] = before + ' → ' + clean(after[c.id]);
+      if (status[c.id] === 'ok') values[c.id + '_final'] = clean(versions[c.id]);
+      else if (status[c.id] === 'low' && ranUpgrade && checkVersions({ [c.id]: after[c.id] }, [c])[c.id] === 'ok') {
+        values[c.id + '_final'] = clean(after[c.id]);
       }
     }
-    if (!cond.fwLow) values.no_errors = 'N/A (no firmware upgrade)';
-    else if (state.noErrors === true) values.no_errors = 'Yes';
-    if (state.uses134A === true) values.migrated_134a = 'Yes';
-    if (state.uses134A === false) values.migrated_134a = 'No';
-    const checks = state.checks || {}, comments = state.comments || {};
-    values.icd_check = checkText(checks.icd, comments.icd);
-    values.fluence_1064 = checkText(checks.fluence1064, comments.fluence1064);
-    values.fluence_755 = checkText(checks.fluence755, comments.fluence755);
-    values.verify_1064 = checkText(checks.verify1064, comments.verify1064);
-    values.verify_755 = checkText(checks.verify755, comments.verify755);
+    const gui = config.components.find((c) => c.kind === 'gui');
+    if (status[gui.id] === 'low') values.gui_update = 'GUI ' + gui.min + ' Upgrade needed';
+    else if (status[gui.id] === 'ok') values.gui_update = 'GUI already at ' + clean(versions[gui.id]) + ', no upgrade needed';
+    const comments = state.comments || {}, checks = state.checks || {};
+    if (state.bootOk === true) values.as_found = 'As found system turns on with no errors.';
+    else if (state.bootOk === false && clean(comments.boot)) values.as_found = 'As found system shows an error at boot: ' + clean(comments.boot).replace(/\.$/, '') + '.';
+    if (state.uses134A === true) values.canister = '134A';
+    if (state.uses134A === false) values.canister = '1234EZ';
+    if (clean(state.customer)) values.customer = clean(state.customer);
+    values.ops_note = issueNote([['icd', 'ICD'], ['fluence1064', 'Yag high fluence'], ['fluence755', 'Alex high fluence']], checks, comments);
+    values.energy_note = issueNote([['verify1064', '1064nm'], ['verify755', '755nm']], checks, comments);
     const lamps = state.lamps || {};
     for (const id of ['l1064', 'l755']) {
       const n = toCount(lamps[id]);
-      if (n != null) values[id] = String(n);
+      if (n != null) values[id] = commas(n);
+    }
+    const over = lampFlags(lamps, config.lampThresholds).sort((x, y) => (x === 'l755' ? -1 : 1));
+    if (over.length) {
+      values.lamps_over = over.map((id) => id.slice(1)).join(' and ');
+      values.lamps_over_counts = over.map((id) => values[id]).join(' and ');
     }
     return values;
   }
 
+  // Flags that template lines can depend on (`when`).
+  function lineFlags(state, config) {
+    const cond = conditions(config, state);
+    return { ...cond, guiCurrent: !cond.guiLow, lampOver: lampFlags(state.lamps || {}, config.lampThresholds).length > 0 };
+  }
+
   // '{{key}}' -> value; unknown keys stay as written and are listed in order.
-  function renderTemplate(tpl, values) {
-    const missing = [];
-    const text = tpl.replace(/\{\{(\w+)\}\}/g, (whole, key) => {
+  function fill(tpl, values, missing) {
+    return tpl.replace(/\{\{(\w+)\}\}/g, (whole, key) => {
       if (values[key] == null) { if (!missing.includes(key)) missing.push(key); return whole; }
       return values[key];
     });
-    return { text, missing };
+  }
+
+  // Lines [{t, when?, num?}] -> text. Lines whose `when` flag is off are dropped;
+  // numbered lines are numbered 1, 2, 3… in the order they remain.
+  function renderLines(lines, values, flags) {
+    const missing = [];
+    let n = 0;
+    const out = [];
+    for (const line of lines) {
+      if (line.when && !flags[line.when]) continue;
+      const body = fill(line.t, values, missing);
+      out.push(line.num ? (++n) + '. ' + body : body);
+    }
+    return { text: out.join('\n'), missing };
   }
 
   const MISSING_LABELS = {
-    sys_line: 'ML System FW version (after upgrade, at or above minimum)',
-    mfc_line: 'ML16 MFC FW version (after upgrade, at or above minimum)',
-    hp_line: 'ML16 Handpiece FW version (after upgrade, at or above minimum)',
-    gui_line: 'ML GUI version (after upgrade, at or above minimum)',
-    no_errors: '"No errors shown" after the firmware upgrade',
-    migrated_134a: 'Answer: is the customer still using 134A?',
-    icd_check: 'ICD check: Pass, or Fail with a comment',
-    fluence_1064: '1064nm fluence check: Pass, or Fail with a comment',
-    fluence_755: '755nm fluence check: Pass, or Fail with a comment',
-    verify_1064: '1064nm user verification: Pass, or Fail with a comment',
-    verify_755: '755nm user verification: Pass, or Fail with a comment',
+    sys_final: 'ML System FW version (after upgrade, at or above minimum)',
+    pow_final: 'POW FW version (after upgrade, at or above minimum)',
+    mfc_final: 'ML16 MFC FW version (after upgrade, at or above minimum)',
+    hp_final: 'ML16 Handpiece FW version (after upgrade, at or above minimum)',
+    gui_final: 'ML GUI version (after upgrade, at or above minimum)',
+    gui_update: 'ML GUI version',
+    as_found: 'Did the system turn on with no errors? (a No needs a comment)',
+    canister: 'Answer: is the customer still using 134A?',
+    customer: 'Customer contact name',
+    ops_note: 'ICD and high fluence checks: Pass, or Fail with a comment',
+    energy_note: 'User verifications: Pass, or Fail with a comment',
     l1064: '1064nm lamp count',
     l755: '755nm lamp count',
   };
   function missingLabel(key) { return MISSING_LABELS[key] || key; }
 
-  // Note cards for the summary step.
+  // Note cards for the summary step, one per Salesforce field.
   function summaryCards(state, config) {
     const values = buildValues(state, config);
-    const flagged = lampFlags(state.lamps || {}, config.lampThresholds).length > 0;
-    return config.templates
-      .filter((t) => t.when === 'always' || (t.when === 'lampFlag' && flagged))
-      .map((t) => {
-        const r = renderTemplate(t.body, values);
-        return { id: t.id, title: t.title, where: t.where, draft: !!t.draft,
-          text: r.text, missing: r.missing, blocked: r.missing.length > 0 };
-      });
+    const flags = lineFlags(state, config);
+    return config.templates.map((t) => {
+      const r = renderLines(t.lines, values, flags);
+      return { id: t.id, title: t.title, where: t.where, text: r.text, missing: r.missing, blocked: r.missing.length > 0 };
+    });
   }
 
   const api = {
     parseVersion, compareVersions, checkVersions, extractVersions, mergeOcr,
     conditions, visibleSteps, lampFlags, toCount,
-    buildValues, renderTemplate, summaryCards, missingLabel,
+    buildValues, renderLines, summaryCards, missingLabel, lineFlags,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityLogic = api;
