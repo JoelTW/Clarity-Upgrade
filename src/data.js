@@ -26,7 +26,7 @@
     steps: [
       {
         id: 'versions', title: 'Version check', capture: 'versions',
-        intro: 'Start the machine and enter service mode. Then photograph the version screen and check each value it reads.',
+        intro: 'Start the machine and enter service mode, then enter the versions from the version screen.',
         items: [
           { type: 'question', key: 'bootOk', text: 'Did the system turn on with no errors?',
             commentOn: 'no', commentKey: 'boot', commentLabel: 'What error showed? (required for the note)',

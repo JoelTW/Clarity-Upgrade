@@ -60,10 +60,7 @@
     return '<section class="card"><h2>VERSIONS</h2>' +
       '<label class="btn outline small row" style="justify-content:center" for="scanFile" id="scanLabel"' + (ocrOk === false ? ' hidden' : '') + '>' + ICON.cam + 'Scan the version screen</label>' +
       '<input type="file" id="scanFile" accept="image/*" capture="environment" hidden>' +
-      '<div class="row" style="justify-content:space-between"><span class="status" id="scanStatus" role="status"></span>' +
-      '<button type="button" class="link" id="pasteToggle">Paste text instead</button></div>' +
-      '<div id="pasteBox" hidden><textarea id="pasteText" aria-label="Text copied from the version screen" placeholder="Paste text copied with Google Lens"></textarea>' +
-      '<div class="row-end" style="margin-top:8px"><button type="button" class="btn small" id="pasteRead">Read versions</button></div></div>' +
+      '<span class="status" id="scanStatus" role="status"></span>' +
       CONFIG.components.map((c) => versionRow(c, state.versions[c.id], 'v-', status[c.id])).join('') +
       '</section>' +
       '<section class="card"><h2>LAMP COUNTS</h2><div class="grid2">' +
@@ -193,11 +190,7 @@
     $('main').innerHTML = body;
     if (step.capture === 'versions') {
       $('callout').innerHTML = calloutHtml();
-      if (ocrOk === false) {
-        $('pasteBox').hidden = false;
-        $('pasteToggle').hidden = true;
-        $('scanStatus').textContent = 'Copy the version screen text with Google Lens, then paste it here.';
-      }
+      if (ocrOk === false) $('scanStatus').hidden = true;
     }
 
     $('backBtn').disabled = i === 0;
@@ -234,7 +227,7 @@
     $('nextBtn').textContent = next ? 'Next: ' + next.title : 'Done';
   }
 
-  // ---------- photo / pasted text ----------
+  // ---------- photo ----------
   function applyText(text) {
     const found = L.extractVersions(text, CONFIG.components);
     const r = L.mergeOcr(state.versions, found);
@@ -251,13 +244,13 @@
 
   async function onScan(file) {
     const status = $('scanStatus');
-    if (!window.ClarityOCR) { status.textContent = 'Photo reading is not available here. Use "Paste text instead".'; return; }
+    if (!window.ClarityOCR) { status.textContent = 'Photo reading is not available here. Type the versions in.'; return; }
     try {
       status.textContent = 'Reading photo…';
       const text = await window.ClarityOCR.readImageText(file, (msg) => { if ($('scanStatus')) $('scanStatus').textContent = msg; });
       applyText(text);
     } catch (e) {
-      status.textContent = 'Could not read the photo. Type the versions in, or use "Paste text instead".';
+      status.textContent = 'Could not read the photo. Type the versions in.';
     }
   }
 
@@ -347,11 +340,6 @@
       openViewer(b.dataset.view, b.dataset.cap || 'Step photo');
     } else if (b.dataset.copy) {
       copyNote(b.dataset.copy, b);
-    } else if (b.id === 'pasteToggle') {
-      $('pasteBox').hidden = !$('pasteBox').hidden;
-      if (!$('pasteBox').hidden) $('pasteText').focus();
-    } else if (b.id === 'pasteRead') {
-      applyText($('pasteText').value);
     } else if (b.id === 'newJob') {
       $('dialog').hidden = false;
       $('dialogCancel').focus();
