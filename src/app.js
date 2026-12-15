@@ -78,12 +78,15 @@
       (low.length > 1 ? 'Their upgrade steps have' : 'Its upgrade step has') + ' been added.</div>';
   }
 
+  // Low components with their target version; ticking one confirms the system
+  // page now shows that version (recorded as the after-upgrade version).
   function afterBody(kind) {
     const status = L.checkVersions(state.versions, CONFIG.components);
     const comps = CONFIG.components.filter((c) => c.kind === kind && status[c.id] === 'low');
-    const afterStatus = L.checkVersions(state.after, comps);
-    let html = '<section class="card"><h2>NEW VERSIONS</h2>' +
-      comps.map((c) => versionRow(c, state.after[c.id], 'a-', afterStatus[c.id])).join('');
+    let html = '<section class="card"><h2>CONFIRM NEW VERSIONS</h2>' +
+      comps.map((c) =>
+        '<label class="tick"><input type="checkbox" data-confirm="' + c.id + '"' + (state.after[c.id] === c.min ? ' checked' : '') + '>' +
+        '<span>' + esc(c.label) + ' now shows <strong>' + esc(c.min) + '</strong> <span class="muted">(was ' + esc(state.versions[c.id]) + ')</span></span></label>').join('');
     if (kind === 'fw') {
       html += '<label class="tick"><input type="checkbox" data-field="noErrors"' + (state.noErrors ? ' checked' : '') +
         '><span>No errors are shown on the system page.</span></label>';
@@ -180,7 +183,7 @@
     if (step.capture === 'versions') body += itemsBody(step) + versionsBody();
     else if (step.capture === 'summary') body += summaryBody();
     else {
-      if (step.items.some((it) => it.type === 'tick') && step.id !== 'firmware') {
+      if (step.items.some((it) => it.type === 'tick')) {
         body += '<p class="muted">Guidance only. Tick each step as you go; the ticks are not logged.</p>';
       }
       body += itemsBody(step);
@@ -313,6 +316,10 @@
     if (t.dataset.tick) {
       state.ticks[t.dataset.tick] = t.checked;
       t.closest('.item').classList.toggle('done', t.checked);
+      save();
+    } else if (t.dataset.confirm) {
+      const c = CONFIG.components.find((x) => x.id === t.dataset.confirm);
+      state.after[c.id] = t.checked ? c.min : '';
       save();
     } else if (t.dataset.field === 'noErrors') {
       state.noErrors = t.checked;

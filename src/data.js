@@ -34,11 +34,8 @@
       },
       {
         id: 'firmware', title: 'Firmware upgrade', capture: 'after:fw', showIf: 'fwLow',
-        intro: 'Upgrade each component marked below, then go back to the system page and enter the new versions.',
-        items: [
-          { type: 'tick', text: 'Upgrade each firmware component that is below its minimum.' },
-          { type: 'tick', text: 'Go back to the system page and confirm the versions are updated and no errors are shown.' },
-        ],
+        intro: 'Upgrade each component below. Then go back to the system page and tick each one that now shows its new version.',
+        items: [],
       },
       {
         id: 'gui', title: 'GUI software upgrade', capture: 'after:gui', showIf: 'guiLow',

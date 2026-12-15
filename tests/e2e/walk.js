@@ -21,13 +21,14 @@ const [base, out] = process.argv.slice(2);
     await page.screenshot({ path: `${out}/${name}-1-versions.png`, fullPage: true });
     const count = await page.textContent('#stepCount');
     await page.click('#nextBtn'); // firmware
-    await page.fill('#a-sys', '1.08');
+    await page.check('[data-confirm=sys]');
+    await page.screenshot({ path: `${out}/${name}-1b-firmware.png`, fullPage: true });
     await page.check('[data-field=noErrors]');
     await page.reload(); // resume mid-job
     const resumed = await page.textContent('h1');
     await page.click('#nextBtn'); // gui
     await page.check('[data-tick="gui:0"]');
-    await page.fill('#a-gui', '1.13');
+    await page.check('[data-confirm=gui]');
     await page.screenshot({ path: `${out}/${name}-2-gui.png`, fullPage: true });
     if (name === 'phone') {
       await page.click('.view-btn >> nth=0');
