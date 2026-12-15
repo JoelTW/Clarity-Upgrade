@@ -82,3 +82,8 @@ test('a missing user verification result blocks the note', () => {
   const card = summaryCards(job({ checks: { icd: 'pass', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass' } }), CONFIG)[0];
   assert.deepEqual(card.missing, ['verify_755']);
 });
+
+test('an after-version still below minimum is not accepted as upgraded', () => {
+  const v = buildValues(job({ after: { sys: '1.07' } }), CONFIG);
+  assert.equal(v.sys_line, undefined);
+});

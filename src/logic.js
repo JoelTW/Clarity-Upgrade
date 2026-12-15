@@ -120,7 +120,8 @@
       const before = clean(versions[c.id]);
       const ranUpgrade = c.kind === 'fw' ? cond.fwLow : cond.guiLow;
       if (status[c.id] === 'ok') values[c.id + '_line'] = before + ' (no change)';
-      else if (status[c.id] === 'low' && ranUpgrade && parseVersion(clean(after[c.id]))) {
+      else if (status[c.id] === 'low' && ranUpgrade &&
+        checkVersions({ [c.id]: after[c.id] }, [c])[c.id] === 'ok') {
         values[c.id + '_line'] = before + ' → ' + clean(after[c.id]);
       }
     }
@@ -153,10 +154,10 @@
   }
 
   const MISSING_LABELS = {
-    sys_line: 'ML System FW version (after upgrade, if upgraded)',
-    mfc_line: 'ML16 MFC FW version (after upgrade, if upgraded)',
-    hp_line: 'ML16 Handpiece FW version (after upgrade, if upgraded)',
-    gui_line: 'ML GUI version (after upgrade, if upgraded)',
+    sys_line: 'ML System FW version (after upgrade, at or above minimum)',
+    mfc_line: 'ML16 MFC FW version (after upgrade, at or above minimum)',
+    hp_line: 'ML16 Handpiece FW version (after upgrade, at or above minimum)',
+    gui_line: 'ML GUI version (after upgrade, at or above minimum)',
     no_errors: '"No errors shown" after the firmware upgrade',
     migrated_134a: 'Answer: is the customer still using 134A?',
     icd_check: 'ICD check: Pass, or Fail with a comment',
