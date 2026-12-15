@@ -24,18 +24,41 @@ test('software asset revision uses the final versions', () => {
   assert.equal(card(job(), 'assetRevision').text, 'GUI 1.13 SYS 1.08 MFC 1.04 HP 1.05');
 });
 
-test('FE update says GUI upgrade needed and the as-found state', () => {
-  assert.equal(card(job(), 'feUpdate').text, 'GUI 1.13 Upgrade needed - As found system turns on with no errors.');
+const asFound = (versions, over = {}) => card(job({ versions, ...over }), 'feUpdate').text;
+
+test('FE update names upgrades needed, the exceptions, and as-found versions', () => {
+  assert.equal(asFound({ gui: '1.05', sys: '1.06', mfc: '1.01', hp: '1.05' }),
+    'GUI and Firmware upgrades needed except Handpiece. System is operational. Current versions:\n\nGUI 1.05\nSystem 1.06\nMFC 1.01\nHandpiece 1.05');
+});
+
+test('FE update lists several exceptions', () => {
+  assert.match(asFound({ gui: '1.05', sys: '1.06', mfc: '1.04', hp: '1.05' }),
+    /^GUI and Firmware upgrades needed except MFC and Handpiece\./);
+});
+
+test('FE update with every firmware component low has no exception', () => {
+  assert.match(asFound({ gui: '1.05', sys: '1.06', mfc: '1.01', hp: '1.02' }), /^GUI and Firmware upgrades needed\. System/);
+});
+
+test('FE update with only GUI low', () => {
+  assert.match(asFound({ gui: '1.05', sys: '1.08', mfc: '1.04', hp: '1.05' }), /^GUI upgrade needed\. System/);
+});
+
+test('FE update with only firmware low', () => {
+  assert.match(asFound({ gui: '1.13', sys: '1.06', mfc: '1.04', hp: '1.05' }), /^Firmware upgrades needed except MFC and Handpiece\./);
+});
+
+test('FE update with nothing low', () => {
+  assert.match(asFound({ gui: '1.13', sys: '1.08', mfc: '1.04', hp: '1.05' }), /^No GUI or firmware upgrades needed\./);
 });
 
 test('FE update reports a boot error with the comment', () => {
-  const t = card(job({ bootOk: false, comments: { boot: 'E12 on startup' } }), 'feUpdate').text;
-  assert.match(t, /As found system shows an error at boot: E12 on startup\./);
+  const t = asFound({ gui: '1.05', sys: '1.06', mfc: '1.01', hp: '1.05' }, { bootOk: false, comments: { boot: 'E12 on startup' } });
+  assert.match(t, /needed except Handpiece\. System shows an error at boot: E12 on startup\. Current versions:/);
 });
 
-test('FE update when GUI is already current', () => {
-  const t = card(job({ versions: { sys: '1.08', mfc: '1.04', hp: '1.05', gui: '1.13' } }), 'feUpdate').text;
-  assert.match(t, /^GUI already at 1\.13, no upgrade needed/);
+test('FE update waits for the boot answer', () => {
+  assert.deepEqual(card(job({ bootOk: null }), 'feUpdate').missing, ['as_found']);
 });
 
 test('resolution with 134A includes the switch-back line and renumbers', () => {

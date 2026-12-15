@@ -13,10 +13,10 @@
 
   const CONFIG = {
     components: [
-      { id: 'gui', label: 'ML GUI', min: '1.13', match: ['gui'], kind: 'gui' },
-      { id: 'sys', label: 'ML System FW', min: '1.08', match: ['system'], kind: 'fw' },
-      { id: 'mfc', label: 'ML16 MFC FW', min: '1.04', match: ['mfc'], kind: 'fw' },
-      { id: 'hp', label: 'ML16 Handpiece FW', min: '1.05', match: ['handpiece'], kind: 'fw' },
+      { id: 'gui', short: 'GUI', label: 'ML GUI', min: '1.13', match: ['gui'], kind: 'gui' },
+      { id: 'sys', short: 'System', label: 'ML System FW', min: '1.08', match: ['system'], kind: 'fw' },
+      { id: 'mfc', short: 'MFC', label: 'ML16 MFC FW', min: '1.04', match: ['mfc'], kind: 'fw' },
+      { id: 'hp', short: 'Handpiece', label: 'ML16 Handpiece FW', min: '1.05', match: ['handpiece'], kind: 'fw' },
     ],
 
     // Lamp counts at or over these add the lamp-change line to FE Resolution.
@@ -124,7 +124,14 @@
     templates: [
       {
         id: 'feUpdate', title: 'FE Update', where: 'Salesforce field: FE UPDATE',
-        lines: [{ t: '{{gui_update}} - {{as_found}}' }],
+        lines: [
+          { t: '{{update_summary}} {{as_found}} Current versions:' },
+          { t: '' },
+          { t: 'GUI {{gui_found}}' },
+          { t: 'System {{sys_found}}' },
+          { t: 'MFC {{mfc_found}}' },
+          { t: 'Handpiece {{hp_found}}' },
+        ],
       },
       {
         id: 'feResolution', title: 'FE Resolution', where: 'Salesforce field: FE RESOLUTION',

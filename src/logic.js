@@ -131,12 +131,21 @@
         values[c.id + '_final'] = clean(after[c.id]);
       }
     }
-    const gui = config.components.find((c) => c.kind === 'gui');
-    if (status[gui.id] === 'low') values.gui_update = 'GUI ' + gui.min + ' Upgrade needed';
-    else if (status[gui.id] === 'ok') values.gui_update = 'GUI already at ' + clean(versions[gui.id]) + ', no upgrade needed';
+    for (const c of config.components) {
+      if (status[c.id] === 'ok' || status[c.id] === 'low') values[c.id + '_found'] = clean(versions[c.id]);
+    }
+    if (config.components.every((c) => values[c.id + '_found'] != null)) {
+      const fw = config.components.filter((c) => c.kind === 'fw');
+      const except = fw.filter((c) => status[c.id] === 'ok').map((c) => c.short);
+      const exceptText = except.length && except.length < fw.length ? ' except ' + except.join(' and ') : '';
+      if (cond.guiLow && cond.fwLow) values.update_summary = 'GUI and Firmware upgrades needed' + exceptText + '.';
+      else if (cond.guiLow) values.update_summary = 'GUI upgrade needed.';
+      else if (cond.fwLow) values.update_summary = 'Firmware upgrades needed' + exceptText + '.';
+      else values.update_summary = 'No GUI or firmware upgrades needed.';
+    }
     const comments = state.comments || {}, checks = state.checks || {};
-    if (state.bootOk === true) values.as_found = 'As found system turns on with no errors.';
-    else if (state.bootOk === false && clean(comments.boot)) values.as_found = 'As found system shows an error at boot: ' + clean(comments.boot).replace(/\.$/, '') + '.';
+    if (state.bootOk === true) values.as_found = 'System is operational.';
+    else if (state.bootOk === false && clean(comments.boot)) values.as_found = 'System shows an error at boot: ' + clean(comments.boot).replace(/\.$/, '') + '.';
     if (state.uses134A === true) values.canister = '134A';
     if (state.uses134A === false) values.canister = '1234EZ';
     if (clean(state.customer)) values.customer = clean(state.customer);
@@ -191,7 +200,11 @@
     mfc_final: 'ML16 MFC FW version (after upgrade, at or above minimum)',
     hp_final: 'ML16 Handpiece FW version (after upgrade, at or above minimum)',
     gui_final: 'ML GUI version (after upgrade, at or above minimum)',
-    gui_update: 'ML GUI version',
+    update_summary: 'All four versions on the Version check step',
+    gui_found: 'ML GUI version (Version check step)',
+    sys_found: 'ML System FW version (Version check step)',
+    mfc_found: 'ML16 MFC FW version (Version check step)',
+    hp_found: 'ML16 Handpiece FW version (Version check step)',
     as_found: 'Did the system turn on with no errors? (a No needs a comment)',
     canister: 'Answer: is the customer still using 134A?',
     customer: 'Customer contact name',
