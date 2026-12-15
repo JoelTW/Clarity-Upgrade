@@ -74,7 +74,38 @@
     return { values, filledIds };
   }
 
-  const api = { parseVersion, compareVersions, checkVersions, extractVersions, mergeOcr };
+  // Named conditions that data.js uses in `showIf`.
+  function conditions(config, state) {
+    const status = checkVersions(state.versions || {}, config.components);
+    const lowOf = (kind) => config.components.some((c) => c.kind === kind && status[c.id] === 'low');
+    return { fwLow: lowOf('fw'), guiLow: lowOf('gui'), uses134A: state.uses134A === true };
+  }
+
+  // Steps (and items within them) that apply to this job, in order.
+  function visibleSteps(config, state) {
+    const cond = conditions(config, state);
+    return config.steps
+      .filter((s) => !s.showIf || cond[s.showIf])
+      .map((s) => ({ ...s, items: s.items.filter((i) => !i.showIf || cond[i.showIf]) }));
+  }
+
+  function toCount(v) {
+    const t = String(v == null ? '' : v).replace(/[\s,]/g, '');
+    return /^\d+$/.test(t) ? Number(t) : null;
+  }
+
+  // Lamp ids whose count is at or over a set threshold.
+  function lampFlags(lamps, thresholds) {
+    return Object.keys(thresholds).filter((id) => {
+      const n = toCount(lamps[id]);
+      return thresholds[id] != null && n != null && n >= thresholds[id];
+    });
+  }
+
+  const api = {
+    parseVersion, compareVersions, checkVersions, extractVersions, mergeOcr,
+    conditions, visibleSteps, lampFlags,
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityLogic = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
