@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clarity II upgrade assistant</title>
+<meta name="claude:search" content="A step-by-step assistant for service technicians upgrading a Clarity II device. The tech reads versions from a photo of the device screen, follows checklists with step photos, records checks, and copies filled-in notes into Salesforce. Works like a guided wizard or field service checklist on phone and laptop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <span class="brand">Clarity II upgrade</span>
+    <span id="stepCount" class="muted"></span>
+  </div>
+  <div class="bar" aria-hidden="true"><div id="barFill"></div></div>
+</header>
+<div class="shell">
+  <nav class="steps-nav" aria-label="Steps"><ol id="navList"></ol></nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<footer class="bottom">
+  <button type="button" id="backBtn" class="btn">Back</button>
+  <button type="button" id="nextBtn" class="btn primary"></button>
+</footer>
+
+<div id="viewer" class="viewer" hidden>
+  <div class="viewer-head">
+    <div><div id="viewerStep" class="viewer-sub"></div><div id="viewerTitle" class="viewer-title"></div></div>
+    <button type="button" id="viewerClose" class="icon-btn" aria-label="Close image">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="viewer-body"><img id="viewerImg" alt=""></div>
+</div>
+
+<div id="dialog" class="dialog-back" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <h2 id="dialogTitle">Start a new upgrade?</h2>
+    <p>This clears every value and tick on this device.</p>
+    <div class="row-end">
+      <button type="button" id="dialogCancel" class="btn">Cancel</button>
+      <button type="button" id="dialogOk" class="btn danger">Clear and start</button>
+    </div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="logic.js"></script>
+<script src="ocr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

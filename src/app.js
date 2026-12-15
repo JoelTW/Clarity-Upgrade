@@ -1,0 +1,344 @@
+{
+  const L = window.ClarityLogic;
+  const CONFIG = window.CLARITY_CONFIG;
+  const KEY = 'clarity2.job.v1';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const ICON = {
+    img: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
+    cam: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+    ok: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+    up: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    copy: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  };
+
+  function fresh() {
+    return { step: 'versions', versions: {}, after: {}, lamps: {}, noErrors: null, uses134A: null,
+      checks: {}, comments: {}, ticks: {}, fromPhoto: [] };
+  }
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && typeof s === 'object') return Object.assign(fresh(), s);
+    } catch (e) { /* storage unavailable: start fresh */ }
+    return fresh();
+  }
+  let state = load();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
+
+  const steps = () => L.visibleSteps(CONFIG, state);
+  function current() {
+    const list = steps();
+    let i = list.findIndex((s) => s.id === state.step);
+    if (i < 0) { i = 0; state.step = list[0].id; }
+    return { list, i, step: list[i] };
+  }
+
+  // ---------- step bodies ----------
+  function badgeHtml(status) {
+    if (status === 'ok') return '<span class="badge ok">' + ICON.ok + 'OK</span>';
+    if (status === 'low') return '<span class="badge low">' + ICON.up + 'Upgrade</span>';
+    if (status === 'invalid') return '<span class="badge invalid">Check value</span>';
+    return '';
+  }
+
+  function versionRow(c, value, prefix, status) {
+    const id = prefix + c.id;
+    const photo = prefix === 'v-' && state.fromPhoto.includes(c.id);
+    return '<div class="row">' +
+      '<div class="vlabel"><label for="' + id + '">' + esc(c.label) + '</label>' +
+      '<span class="muted">min ' + esc(c.min) + (photo ? ' · <span class="tag" id="tag-' + c.id + '">From photo, check</span>' : '') + '</span></div>' +
+      '<input type="text" inputmode="decimal" autocomplete="off" class="vinput" id="' + id + '" data-field="' + prefix + c.id + '" value="' + esc(value) + '">' +
+      '<div class="badge-slot" id="b-' + id + '">' + badgeHtml(status) + '</div></div>';
+  }
+
+  function versionsBody() {
+    const status = L.checkVersions(state.versions, CONFIG.components);
+    return '<section class="card"><h2>VERSIONS</h2>' +
+      '<label class="btn outline small row" style="justify-content:center" for="scanFile">' + ICON.cam + 'Scan the version screen</label>' +
+      '<input type="file" id="scanFile" accept="image/*" capture="environment" hidden>' +
+      '<div class="row" style="justify-content:space-between"><span class="status" id="scanStatus" role="status"></span>' +
+      '<button type="button" class="link" id="pasteToggle">Paste text instead</button></div>' +
+      '<div id="pasteBox" hidden><textarea id="pasteText" aria-label="Text copied from the version screen" placeholder="Paste text copied with Google Lens"></textarea>' +
+      '<div class="row-end" style="margin-top:8px"><button type="button" class="btn small" id="pasteRead">Read versions</button></div></div>' +
+      CONFIG.components.map((c) => versionRow(c, state.versions[c.id], 'v-', status[c.id])).join('') +
+      '</section>' +
+      '<section class="card"><h2>LAMP COUNTS</h2><div class="grid2">' +
+      '<div><label for="l1064">1064nm</label><input type="text" inputmode="numeric" id="l1064" data-field="lamp-l1064" value="' + esc(state.lamps.l1064) + '"></div>' +
+      '<div><label for="l755">755nm</label><input type="text" inputmode="numeric" id="l755" data-field="lamp-l755" value="' + esc(state.lamps.l755) + '"></div>' +
+      '</div></section><div id="callout"></div>';
+  }
+
+  function calloutHtml() {
+    const status = L.checkVersions(state.versions, CONFIG.components);
+    const low = CONFIG.components.filter((c) => status[c.id] === 'low').map((c) => c.label);
+    if (!low.length) return '';
+    return '<div class="callout" role="status">' + esc(low.join(' and ')) +
+      (low.length > 1 ? ' are' : ' is') + ' below minimum. ' +
+      (low.length > 1 ? 'Their upgrade steps have' : 'Its upgrade step has') + ' been added.</div>';
+  }
+
+  function afterBody(kind) {
+    const status = L.checkVersions(state.versions, CONFIG.components);
+    const comps = CONFIG.components.filter((c) => c.kind === kind && status[c.id] === 'low');
+    const afterStatus = L.checkVersions(state.after, comps);
+    let html = '<section class="card"><h2>NEW VERSIONS</h2>' +
+      comps.map((c) => versionRow(c, state.after[c.id], 'a-', afterStatus[c.id])).join('');
+    if (kind === 'fw') {
+      html += '<label class="tick"><input type="checkbox" data-field="noErrors"' + (state.noErrors ? ' checked' : '') +
+        '><span>No errors are shown on the system page.</span></label>';
+    }
+    return html + '</section>';
+  }
+
+  function itemHtml(step, item, idx) {
+    const key = step.id + ':' + CONFIG.steps.find((s) => s.id === step.id).items.indexOf(item);
+    if (item.type === 'question') {
+      const v = state[item.key];
+      return '<li class="item"><div class="item-main"><span class="q" id="q-' + item.key + '">' + esc(item.text) + '</span>' +
+        '<div class="choice" role="group" aria-labelledby="q-' + item.key + '">' +
+        '<button type="button" id="' + item.key + '-yes" data-answer="' + item.key + '" data-value="yes" aria-pressed="' + (v === true) + '">Yes</button>' +
+        '<button type="button" id="' + item.key + '-no" data-answer="' + item.key + '" data-value="no" aria-pressed="' + (v === false) + '">No</button>' +
+        '</div></div></li>';
+    }
+    if (item.type === 'check') {
+      const v = state.checks[item.key];
+      return '<li class="item"><div class="item-main"><span class="q" id="c-' + item.key + '">' + esc(item.text) + '</span>' +
+        '<div class="choice" role="group" aria-labelledby="c-' + item.key + '">' +
+        '<button type="button" id="' + item.key + '-pass" data-check="' + item.key + '" data-value="pass" aria-pressed="' + (v === 'pass') + '">Pass</button>' +
+        '<button type="button" class="fail" id="' + item.key + '-fail" data-check="' + item.key + '" data-value="fail" aria-pressed="' + (v === 'fail') + '">Fail</button>' +
+        '</div>' +
+        (v === 'fail' ? '<label class="muted" for="cm-' + item.key + '">What happened? (required for the note)</label>' +
+          '<textarea id="cm-' + item.key + '" data-field="comment-' + item.key + '">' + esc(state.comments[item.key]) + '</textarea>' : '') +
+        '</div></li>';
+    }
+    const done = !!state.ticks[key];
+    const img = item.img ? esc(item.img) : '';
+    return '<li class="item' + (done ? ' done' : '') + '"><div class="item-main">' +
+      '<label class="tick"><input type="checkbox" data-tick="' + esc(key) + '"' + (done ? ' checked' : '') + '>' +
+      '<span><strong>' + (idx + 1) + '.</strong> ' + esc(item.text) + '</span></label>' +
+      (img ? '<button type="button" class="view-btn" data-view="' + img + '" data-cap="' + esc(item.text) + '">' + ICON.img + 'View image</button>' : '') +
+      '</div>' +
+      (img ? '<button type="button" class="inline-img" data-view="' + img + '" data-cap="' + esc(item.text) + '" aria-label="Enlarge step photo"><img src="' + img + '" alt="Step photo"></button>' : '') +
+      '</li>';
+  }
+
+  function itemsBody(step) {
+    if (!step.items.length) return '';
+    return '<ol class="items">' + step.items.map((it, i) => itemHtml(step, it, i)).join('') + '</ol>';
+  }
+
+  function summaryBody() {
+    const cards = L.summaryCards(state, CONFIG);
+    return cards.map((c) =>
+      '<section class="card"><div class="note-head"><div><div class="note-title">' + esc(c.title) + '</div>' +
+      '<div class="muted">' + esc(c.where) + (c.draft ? ' · <span class="draft">Draft wording</span>' : '') + '</div></div>' +
+      (c.blocked ? '' : '<button type="button" class="btn primary small row" data-copy="' + esc(c.id) + '">' + ICON.copy + '<span>Copy</span></button>') +
+      '</div>' +
+      (c.blocked ? '<p class="muted">Still needed before this note can be copied:</p><ul class="missing">' +
+        c.missing.map((k) => '<li>' + esc(L.missingLabel(k)) + '</li>').join('') + '</ul>' : '') +
+      '<pre class="note" id="note-' + esc(c.id) + '">' + esc(c.text) + '</pre>' +
+      '<p class="muted" id="hint-' + esc(c.id) + '" hidden>Copy was blocked here. The text is selected: press and hold it, then choose Copy.</p>' +
+      '</section>').join('') +
+      '<div class="row-end"><button type="button" class="btn outline" id="newJob">Start a new upgrade</button></div>';
+  }
+
+  // ---------- render ----------
+  function render(focusId) {
+    const { list, i, step } = current();
+    $('stepCount').textContent = 'Step ' + (i + 1) + ' of ' + list.length;
+    $('barFill').style.width = Math.round(((i + 1) / list.length) * 100) + '%';
+    $('navList').innerHTML = list.map((s, k) =>
+      '<li class="' + (k < i ? 'past' : k === i ? 'here' : '') + '"' + (k === i ? ' aria-current="step"' : '') + '>' +
+      '<span class="dot">' + (k < i ? '✓' : k + 1) + '</span>' + esc(s.title) + '</li>').join('');
+
+    let body = '<div><h1>' + esc(step.title) + '</h1>' + (step.intro ? '<p class="intro">' + esc(step.intro) + '</p>' : '') + '</div>';
+    if (step.capture === 'versions') body += versionsBody();
+    else if (step.capture === 'summary') body += summaryBody();
+    else {
+      if (step.items.some((it) => it.type === 'tick') && step.id !== 'firmware') {
+        body += '<p class="muted">Guidance only. Tick each step as you go; the ticks are not logged.</p>';
+      }
+      body += itemsBody(step);
+      if (step.capture === 'after:fw') body += afterBody('fw');
+      if (step.capture === 'after:gui') body += afterBody('gui');
+    }
+    $('main').innerHTML = body;
+    if (step.capture === 'versions') $('callout').innerHTML = calloutHtml();
+
+    $('backBtn').disabled = i === 0;
+    $('backBtn').style.visibility = i === 0 ? 'hidden' : 'visible';
+    const next = list[i + 1];
+    $('nextBtn').textContent = next ? 'Next: ' + next.title : 'Done';
+    $('nextBtn').hidden = !next;
+    if (focusId && $(focusId)) $(focusId).focus();
+  }
+
+  function go(delta) {
+    const { list, i } = current();
+    const j = Math.max(0, Math.min(list.length - 1, i + delta));
+    state.step = list[j].id;
+    save();
+    render();
+    window.scrollTo(0, 0);
+    $('main').focus({ preventScroll: true });
+  }
+
+  // Update badges and the callout without rebuilding inputs (keeps focus and caret).
+  function refreshLive() {
+    const vs = L.checkVersions(state.versions, CONFIG.components);
+    const as = L.checkVersions(state.after, CONFIG.components);
+    for (const c of CONFIG.components) {
+      if ($('b-v-' + c.id)) $('b-v-' + c.id).innerHTML = badgeHtml(vs[c.id]);
+      if ($('b-a-' + c.id)) $('b-a-' + c.id).innerHTML = badgeHtml(as[c.id]);
+    }
+    if ($('callout')) $('callout').innerHTML = calloutHtml();
+    const { list, i } = current();
+    $('stepCount').textContent = 'Step ' + (i + 1) + ' of ' + list.length;
+    $('barFill').style.width = Math.round(((i + 1) / list.length) * 100) + '%';
+    const next = list[i + 1];
+    $('nextBtn').textContent = next ? 'Next: ' + next.title : 'Done';
+  }
+
+  // ---------- photo / pasted text ----------
+  function applyText(text) {
+    const found = L.extractVersions(text, CONFIG.components);
+    const r = L.mergeOcr(state.versions, found);
+    state.versions = r.values;
+    state.fromPhoto = Array.from(new Set(state.fromPhoto.concat(r.filledIds)));
+    save();
+    render();
+    const n = Object.keys(found).length;
+    const kept = Object.keys(found).length - r.filledIds.length;
+    $('scanStatus').textContent = n === 0
+      ? 'No versions found. Type them in, or try a sharper photo.'
+      : 'Found ' + n + ' of ' + CONFIG.components.length + '.' + (kept ? ' Kept ' + kept + ' you had typed.' : '') + ' Check each one.';
+  }
+
+  async function onScan(file) {
+    const status = $('scanStatus');
+    if (!window.ClarityOCR) { status.textContent = 'Photo reading is not available here. Use "Paste text instead".'; return; }
+    try {
+      status.textContent = 'Reading photo…';
+      const text = await window.ClarityOCR.readImageText(file, (msg) => { if ($('scanStatus')) $('scanStatus').textContent = msg; });
+      applyText(text);
+    } catch (e) {
+      status.textContent = 'Could not read the photo. Type the versions in, or use "Paste text instead".';
+    }
+  }
+
+  // ---------- copy ----------
+  async function copyNote(id, btn) {
+    const pre = $('note-' + id);
+    const text = pre.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.querySelector('span').textContent = 'Copied';
+      setTimeout(() => { if (btn.isConnected) btn.querySelector('span').textContent = 'Copy'; }, 2000);
+    } catch (e) {
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      $('hint-' + id).hidden = false;
+    }
+  }
+
+  // ---------- image viewer ----------
+  let lastFocus = null;
+  function openViewer(src, caption) {
+    lastFocus = document.activeElement;
+    $('viewerImg').src = src;
+    $('viewerImg').alt = caption;
+    $('viewerTitle').textContent = caption;
+    $('viewerStep').textContent = current().step.title;
+    $('viewer').hidden = false;
+    $('viewerClose').focus();
+  }
+  function closeViewer() {
+    $('viewer').hidden = true;
+    if (lastFocus && lastFocus.isConnected) lastFocus.focus();
+  }
+
+  // ---------- events ----------
+  $('main').addEventListener('input', (e) => {
+    const f = e.target.dataset.field;
+    if (!f) return;
+    const v = e.target.value;
+    if (f.startsWith('v-')) {
+      const id = f.slice(2);
+      state.versions[id] = v;
+      state.fromPhoto = state.fromPhoto.filter((x) => x !== id);
+      const tag = $('tag-' + id);
+      if (tag) tag.remove();
+    } else if (f.startsWith('a-')) state.after[f.slice(2)] = v;
+    else if (f.startsWith('lamp-')) state.lamps[f.slice(5)] = v;
+    else if (f.startsWith('comment-')) state.comments[f.slice(8)] = v;
+    save();
+    refreshLive();
+  });
+
+  $('main').addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.tick) {
+      state.ticks[t.dataset.tick] = t.checked;
+      t.closest('.item').classList.toggle('done', t.checked);
+      save();
+    } else if (t.dataset.field === 'noErrors') {
+      state.noErrors = t.checked;
+      save();
+    } else if (t.id === 'scanFile' && t.files && t.files[0]) {
+      onScan(t.files[0]);
+      t.value = '';
+    }
+  });
+
+  $('main').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.answer) {
+      state[b.dataset.answer] = b.dataset.value === 'yes';
+      save(); render(b.id);
+    } else if (b.dataset.check) {
+      const k = b.dataset.check;
+      state.checks[k] = state.checks[k] === b.dataset.value ? null : b.dataset.value;
+      save(); render(b.id);
+      if (state.checks[k] === 'fail' && $('cm-' + k)) $('cm-' + k).focus();
+    } else if (b.dataset.view) {
+      openViewer(b.dataset.view, b.dataset.cap || 'Step photo');
+    } else if (b.dataset.copy) {
+      copyNote(b.dataset.copy, b);
+    } else if (b.id === 'pasteToggle') {
+      $('pasteBox').hidden = !$('pasteBox').hidden;
+      if (!$('pasteBox').hidden) $('pasteText').focus();
+    } else if (b.id === 'pasteRead') {
+      applyText($('pasteText').value);
+    } else if (b.id === 'newJob') {
+      $('dialog').hidden = false;
+      $('dialogCancel').focus();
+    }
+  });
+
+  $('backBtn').addEventListener('click', () => go(-1));
+  $('nextBtn').addEventListener('click', () => go(1));
+  $('viewerClose').addEventListener('click', closeViewer);
+  $('viewer').addEventListener('click', (e) => { if (e.target === $('viewer') || e.target.classList.contains('viewer-body')) closeViewer(); });
+  $('dialogCancel').addEventListener('click', () => { $('dialog').hidden = true; });
+  $('dialogOk').addEventListener('click', () => {
+    state = fresh();
+    save();
+    $('dialog').hidden = true;
+    render();
+    window.scrollTo(0, 0);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('viewer').hidden) closeViewer();
+    else if (!$('dialog').hidden) $('dialog').hidden = true;
+  });
+
+  render();
+}
