@@ -102,9 +102,86 @@
     });
   }
 
+  function clean(v) { return v == null ? '' : String(v).trim(); }
+
+  function checkText(result, comment) {
+    if (result === 'pass') return 'Pass';
+    if (result === 'fail' && clean(comment)) return 'Fail: ' + clean(comment);
+    return undefined;
+  }
+
+  // Job state -> flat values for templates. A key left undefined is missing.
+  function buildValues(state, config) {
+    const versions = state.versions || {}, after = state.after || {};
+    const status = checkVersions(versions, config.components);
+    const cond = conditions(config, state);
+    const values = {};
+    for (const c of config.components) {
+      const before = clean(versions[c.id]);
+      const ranUpgrade = c.kind === 'fw' ? cond.fwLow : cond.guiLow;
+      if (status[c.id] === 'ok') values[c.id + '_line'] = before + ' (no change)';
+      else if (status[c.id] === 'low' && ranUpgrade && parseVersion(clean(after[c.id]))) {
+        values[c.id + '_line'] = before + ' → ' + clean(after[c.id]);
+      }
+    }
+    if (!cond.fwLow) values.no_errors = 'N/A (no firmware upgrade)';
+    else if (state.noErrors === true) values.no_errors = 'Yes';
+    if (state.uses134A === true) values.migrated_134a = 'Yes';
+    if (state.uses134A === false) values.migrated_134a = 'No';
+    const checks = state.checks || {}, comments = state.comments || {};
+    values.icd_check = checkText(checks.icd, comments.icd);
+    values.fluence_1064 = checkText(checks.fluence1064, comments.fluence1064);
+    values.fluence_755 = checkText(checks.fluence755, comments.fluence755);
+    const lamps = state.lamps || {};
+    for (const id of ['l1064', 'l755']) {
+      const n = toCount(lamps[id]);
+      if (n != null) values[id] = String(n);
+    }
+    return values;
+  }
+
+  // '{{key}}' -> value; unknown keys stay as written and are listed in order.
+  function renderTemplate(tpl, values) {
+    const missing = [];
+    const text = tpl.replace(/\{\{(\w+)\}\}/g, (whole, key) => {
+      if (values[key] == null) { if (!missing.includes(key)) missing.push(key); return whole; }
+      return values[key];
+    });
+    return { text, missing };
+  }
+
+  const MISSING_LABELS = {
+    sys_line: 'ML System FW version (after upgrade, if upgraded)',
+    mfc_line: 'ML16 MFC FW version (after upgrade, if upgraded)',
+    hp_line: 'ML16 Handpiece FW version (after upgrade, if upgraded)',
+    gui_line: 'ML GUI version (after upgrade, if upgraded)',
+    no_errors: '"No errors shown" after the firmware upgrade',
+    migrated_134a: 'Answer: is the customer still using 134A?',
+    icd_check: 'ICD check: Pass, or Fail with a comment',
+    fluence_1064: '1064nm fluence check: Pass, or Fail with a comment',
+    fluence_755: '755nm fluence check: Pass, or Fail with a comment',
+    l1064: '1064nm lamp count',
+    l755: '755nm lamp count',
+  };
+  function missingLabel(key) { return MISSING_LABELS[key] || key; }
+
+  // Note cards for the summary step.
+  function summaryCards(state, config) {
+    const values = buildValues(state, config);
+    const flagged = lampFlags(state.lamps || {}, config.lampThresholds).length > 0;
+    return config.templates
+      .filter((t) => t.when === 'always' || (t.when === 'lampFlag' && flagged))
+      .map((t) => {
+        const r = renderTemplate(t.body, values);
+        return { id: t.id, title: t.title, where: t.where, draft: !!t.draft,
+          text: r.text, missing: r.missing, blocked: r.missing.length > 0 };
+      });
+  }
+
   const api = {
     parseVersion, compareVersions, checkVersions, extractVersions, mergeOcr,
-    conditions, visibleSteps, lampFlags,
+    conditions, visibleSteps, lampFlags, toCount,
+    buildValues, renderTemplate, summaryCards, missingLabel,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityLogic = api;
