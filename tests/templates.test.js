@@ -5,7 +5,7 @@ const { buildValues, renderLines, summaryCards, missingLabel } = require('../src
 
 function job(over = {}) {
   return {
-    versions: { sys: '1.06', pow: '1.06', mfc: '1.04', hp: '1.05', gui: '1.11' },
+    versions: { sys: '1.06', mfc: '1.04', hp: '1.05', gui: '1.11' },
     after: { sys: '1.08', gui: '1.13' },
     lamps: { l1064: '923872', l755: '412000' },
     bootOk: true, noErrors: true, uses134A: true, customer: 'Dana Smith',
@@ -21,7 +21,7 @@ test('three cards in Salesforce field order', () => {
 });
 
 test('software asset revision uses the final versions', () => {
-  assert.equal(card(job(), 'assetRevision').text, 'GUI 1.13 SYS 1.08 POW 1.06 MFC 1.04 HP 1.05');
+  assert.equal(card(job(), 'assetRevision').text, 'GUI 1.13 SYS 1.08 MFC 1.04 HP 1.05');
 });
 
 test('FE update says GUI upgrade needed and the as-found state', () => {
@@ -34,14 +34,14 @@ test('FE update reports a boot error with the comment', () => {
 });
 
 test('FE update when GUI is already current', () => {
-  const t = card(job({ versions: { sys: '1.08', pow: '1.06', mfc: '1.04', hp: '1.05', gui: '1.13' } }), 'feUpdate').text;
+  const t = card(job({ versions: { sys: '1.08', mfc: '1.04', hp: '1.05', gui: '1.13' } }), 'feUpdate').text;
   assert.match(t, /^GUI already at 1\.13, no upgrade needed/);
 });
 
 test('resolution with 134A includes the switch-back line and renumbers', () => {
   const t = card(job(), 'feResolution').text;
   assert.match(t, /^1\. Verified customer ICD Canisters\. Customer currently using 134A ICD\./m);
-  assert.match(t, /^3\. Verified System FW - SYS 1\.08, POW 1\.06 HP 1\.05, MFC 1\.04$/m);
+  assert.match(t, /^3\. Verified System FW - SYS 1\.08, MFC 1\.04, HP 1\.05$/m);
   assert.match(t, /^9\. Spoke with Dana Smith and provided them with PRD Document/m);
   assert.match(t, /^11\. Following the software upgrade, the ICD setting displayed 1234ze\./m);
   assert.match(t, /^12\. 755 Lamp Count: 412,000 1064 Lamp Count: 923,872$/m);
@@ -90,7 +90,7 @@ test('an after-version still below minimum is not accepted as upgraded', () => {
 });
 
 test('an after-version from a hidden step is ignored', () => {
-  const v = buildValues(job({ versions: { sys: '1.08', pow: '1.06', mfc: '1.04', hp: '1.05', gui: '1.13' }, after: { gui: '1.20' } }), CONFIG);
+  const v = buildValues(job({ versions: { sys: '1.08', mfc: '1.04', hp: '1.05', gui: '1.13' }, after: { gui: '1.20' } }), CONFIG);
   assert.equal(v.gui_final, '1.13');
 });
 
@@ -100,7 +100,7 @@ test('renderLines skips lines whose condition is off and numbers the rest', () =
 });
 
 test('GUI already current says verified, not upgraded', () => {
-  const t = card(job({ versions: { sys: '1.08', pow: '1.06', mfc: '1.04', hp: '1.05', gui: '1.13' } }), 'feResolution').text;
+  const t = card(job({ versions: { sys: '1.08', mfc: '1.04', hp: '1.05', gui: '1.13' } }), 'feResolution').text;
   assert.match(t, /^4\. Verified GUI at 1\.13 and added sig file\. Set new password to XXXXXX/m);
   assert.doesNotMatch(t, /Upgraded GUI/);
 });

@@ -13,7 +13,6 @@ const [base, out] = process.argv.slice(2);
     await page.reload();
     await page.click('#bootOk-yes');
     await page.fill('#v-sys', '1.06');
-    await page.fill('#v-pow', '1.06');
     await page.fill('#v-mfc', '1.04');
     await page.fill('#v-hp', '1.05');
     await page.fill('#v-gui', '1.11');

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const CONFIG = require('../src/data.js');
 const { visibleSteps, lampFlags } = require('../src/logic.js');
 
-const allOk = { sys: '1.08', pow: '1.06', mfc: '1.04', hp: '1.05', gui: '1.13' };
+const allOk = { sys: '1.08', mfc: '1.04', hp: '1.05', gui: '1.13' };
 const ids = (state) => visibleSteps(CONFIG, state).map((s) => s.id);
 
 test('all versions current skips firmware and GUI steps', () => {
@@ -31,9 +31,9 @@ test('134A migration items show only when the customer still uses 134A', () => {
   assert.ok(migrate(icd(true)) > 0);
 });
 
-test('config carries the four components and their minimums', () => {
+test('config carries the four components in GUI, System, MFC, Handpiece order', () => {
   assert.deepEqual(CONFIG.components.map((c) => [c.id, c.min]),
-    [['sys', '1.08'], ['pow', '1.06'], ['mfc', '1.04'], ['hp', '1.05'], ['gui', '1.13']]);
+    [['gui', '1.13'], ['sys', '1.08'], ['mfc', '1.04'], ['hp', '1.05']]);
 });
 
 test('lampFlags never fires without a threshold', () => {

@@ -188,7 +188,6 @@
 
   const MISSING_LABELS = {
     sys_final: 'ML System FW version (after upgrade, at or above minimum)',
-    pow_final: 'POW FW version (after upgrade, at or above minimum)',
     mfc_final: 'ML16 MFC FW version (after upgrade, at or above minimum)',
     hp_final: 'ML16 Handpiece FW version (after upgrade, at or above minimum)',
     gui_final: 'ML GUI version (after upgrade, at or above minimum)',

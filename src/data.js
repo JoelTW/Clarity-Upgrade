@@ -13,11 +13,10 @@
 
   const CONFIG = {
     components: [
+      { id: 'gui', label: 'ML GUI', min: '1.13', match: ['gui'], kind: 'gui' },
       { id: 'sys', label: 'ML System FW', min: '1.08', match: ['system'], kind: 'fw' },
-      { id: 'pow', label: 'POW FW', min: '1.06', match: ['pow'], kind: 'fw' },
       { id: 'mfc', label: 'ML16 MFC FW', min: '1.04', match: ['mfc'], kind: 'fw' },
       { id: 'hp', label: 'ML16 Handpiece FW', min: '1.05', match: ['handpiece'], kind: 'fw' },
-      { id: 'gui', label: 'ML GUI', min: '1.13', match: ['gui'], kind: 'gui' },
     ],
 
     // Lamp counts at or over these add the lamp-change line to FE Resolution.
@@ -135,7 +134,7 @@
         lines: [
           { num: true, t: 'Verified customer ICD Canisters. Customer currently using {{canister}} ICD.' },
           { num: true, t: 'Added 1234EZ label to the system.' },
-          { num: true, t: 'Verified System FW - SYS {{sys_final}}, POW {{pow_final}} HP {{hp_final}}, MFC {{mfc_final}}' },
+          { num: true, t: 'Verified System FW - SYS {{sys_final}}, MFC {{mfc_final}}, HP {{hp_final}}' },
           { num: true, when: 'guiLow', t: 'Upgraded GUI to {{gui_final}} and added sig file. Set new password to XXXXXX and informed customer of new password.' },
           { num: true, when: 'guiCurrent', t: 'Verified GUI at {{gui_final}} and added sig file. Set new password to XXXXXX and informed customer of new password.' },
           { num: true, t: 'Copied and pasted the new "ML16_PulseWidthSetup755.csv" and "ML16_PulseWidthSetup1064.csv" to the Run folder' },
@@ -151,7 +150,7 @@
       },
       {
         id: 'assetRevision', title: 'Software Asset Revision', where: 'Salesforce field: SOFTWARE ASSET REVISION',
-        lines: [{ t: 'GUI {{gui_final}} SYS {{sys_final}} POW {{pow_final}} MFC {{mfc_final}} HP {{hp_final}}' }],
+        lines: [{ t: 'GUI {{gui_final}} SYS {{sys_final}} MFC {{mfc_final}} HP {{hp_final}}' }],
       },
       {
         id: 'chatter', title: 'Work Order chatter: Tech Support', where: 'Post in Work Order chatter', when: 'lampOver',
