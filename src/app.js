@@ -372,6 +372,10 @@
   });
 
   render();
+  // Installable + offline where hosted; quietly skipped where not allowed (e.g. sandboxed previews).
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* not allowed here */ }
+  }
   if (window.ClarityOCR) {
     window.ClarityOCR.available().then((ok) => { ocrOk = ok; if (!ok && current().step.capture === 'versions') render(); });
   } else ocrOk = false;
