@@ -15,6 +15,10 @@ const { chromium } = require(require('child_process').execSync('npm root -g').to
   const vals = await page.evaluate(() => ['sys', 'mfc', 'hp', 'gui'].map((id) => document.getElementById('v-' + id).value));
   console.log('status:', await page.textContent('#scanStatus'));
   console.log('values:', vals.join(' '), '| tags:', await page.locator('.tag').count());
+  await page.setInputFiles('#scanFile', path.join(__dirname, '../fixtures/lamp-screen.png'));
+  await page.waitForFunction(() => /lamp counts|No versions|Could not/.test(document.getElementById('scanStatus').textContent), null, { timeout: 120000 });
+  console.log('lamp status:', await page.textContent('#scanStatus'));
+  console.log('lamps:', await page.inputValue('#l1064'), await page.inputValue('#l755'));
   console.log('ERRORS:', errors.length ? errors : 'none');
   await browser.close();
 })().catch((e) => { console.error('FAILED', e.message); process.exit(1); });

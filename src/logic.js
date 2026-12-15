@@ -61,6 +61,21 @@
     return found;
   }
 
+  // OCR text -> { l1064: '912345', l755: '120004' }. A lamp line names the
+  // wavelength (1064 / 755) or the laser (Yag / Alex) and holds a count.
+  const LAMPS = [{ id: 'l1064', re: /\b1064\s*(?:nm)?\b|\byag\b/i }, { id: 'l755', re: /\b755\s*(?:nm)?\b|\balex/i }];
+  function extractLampCounts(text) {
+    const found = {};
+    for (const line of String(text || '').split(/\r?\n/)) {
+      const lamp = LAMPS.find((l) => l.re.test(line));
+      if (!lamp || found[lamp.id]) continue;
+      const rest = line.replace(lamp.re, ' ');
+      const m = rest.match(/\b\d{1,3}(?:,\d{3})+\b|\b\d+\b/);
+      if (m) found[lamp.id] = m[0].replace(/,/g, '');
+    }
+    return found;
+  }
+
   // Fill only fields the tech has not typed into; report which were filled.
   function mergeOcr(current, found) {
     const values = { ...current };
@@ -226,7 +241,7 @@
   }
 
   const api = {
-    parseVersion, compareVersions, checkVersions, extractVersions, mergeOcr,
+    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, mergeOcr,
     conditions, visibleSteps, lampFlags, toCount,
     buildValues, renderLines, summaryCards, missingLabel, lineFlags,
   };

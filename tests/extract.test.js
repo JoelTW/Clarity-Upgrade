@@ -34,3 +34,23 @@ test('mergeOcr fills only empty fields and reports which', () => {
   assert.deepEqual(mergeOcr({ sys: '1.07' }, { sys: '1.06', mfc: '1.04' }),
     { values: { sys: '1.07', mfc: '1.04' }, filledIds: ['mfc'] });
 });
+
+const { extractLampCounts } = require('../src/logic.js');
+
+test('extractLampCounts reads 1064nm and 755nm counts with commas', () => {
+  assert.deepEqual(extractLampCounts('1064nm Lamp Count: 912,345\n755nm Lamp Count 120,004'),
+    { l1064: '912345', l755: '120004' });
+});
+
+test('extractLampCounts knows Yag as 1064 and Alex as 755', () => {
+  assert.deepEqual(extractLampCounts('Yag lamp shots 45210\nAlex lamp shots 1003456'),
+    { l1064: '45210', l755: '1003456' });
+});
+
+test('extractLampCounts does not take the wavelength itself as the count', () => {
+  assert.deepEqual(extractLampCounts('1064 nm lamp\n755nm Lamp Count: 88'), { l755: '88' });
+});
+
+test('extractLampCounts ignores lines that are not lamp lines', () => {
+  assert.deepEqual(extractLampCounts(fixture), {});
+});

@@ -58,14 +58,14 @@
   function versionsBody() {
     const status = L.checkVersions(state.versions, CONFIG.components);
     return '<section class="card"><h2>VERSIONS</h2>' +
-      '<label class="btn outline small row" style="justify-content:center" for="scanFile" id="scanLabel"' + (ocrOk === false ? ' hidden' : '') + '>' + ICON.cam + 'Scan the version screen</label>' +
+      '<label class="btn outline small row" style="justify-content:center" for="scanFile" id="scanLabel"' + (ocrOk === false ? ' hidden' : '') + '>' + ICON.cam + 'Scan the version or lamp count screen</label>' +
       '<input type="file" id="scanFile" accept="image/*" capture="environment" hidden>' +
       '<span class="status" id="scanStatus" role="status"></span>' +
       CONFIG.components.map((c) => versionRow(c, state.versions[c.id], 'v-', status[c.id])).join('') +
       '</section>' +
       '<section class="card"><h2>LAMP COUNTS</h2><div class="grid2">' +
-      '<div><label for="l1064">1064nm</label><input type="text" inputmode="numeric" id="l1064" data-field="lamp-l1064" value="' + esc(state.lamps.l1064) + '"></div>' +
-      '<div><label for="l755">755nm</label><input type="text" inputmode="numeric" id="l755" data-field="lamp-l755" value="' + esc(state.lamps.l755) + '"></div>' +
+      '<div><label for="l1064">1064nm</label>' + (state.fromPhoto.includes('l1064') ? '<span class="tag" id="tag-l1064">From photo, check</span>' : '') + '<input type="text" inputmode="numeric" id="l1064" data-field="lamp-l1064" value="' + esc(state.lamps.l1064) + '"></div>' +
+      '<div><label for="l755">755nm</label>' + (state.fromPhoto.includes('l755') ? '<span class="tag" id="tag-l755">From photo, check</span>' : '') + '<input type="text" inputmode="numeric" id="l755" data-field="lamp-l755" value="' + esc(state.lamps.l755) + '"></div>' +
       '</div></section><div id="callout"></div>';
   }
 
@@ -235,14 +235,21 @@
     const found = L.extractVersions(text, CONFIG.components);
     const r = L.mergeOcr(state.versions, found);
     state.versions = r.values;
-    state.fromPhoto = Array.from(new Set(state.fromPhoto.concat(r.filledIds)));
+    const lampsFound = L.extractLampCounts(text);
+    const lr = L.mergeOcr(state.lamps, lampsFound);
+    state.lamps = lr.values;
+    state.fromPhoto = Array.from(new Set(state.fromPhoto.concat(r.filledIds, lr.filledIds)));
     save();
     render();
     const n = Object.keys(found).length;
-    const kept = Object.keys(found).length - r.filledIds.length;
-    $('scanStatus').textContent = n === 0
-      ? 'No versions found. Type them in, or try a sharper photo.'
-      : 'Found ' + n + ' of ' + CONFIG.components.length + '.' + (kept ? ' Kept ' + kept + ' you had typed.' : '') + ' Check each one.';
+    const nl = Object.keys(lampsFound).length;
+    const kept = (n - r.filledIds.length) + (nl - lr.filledIds.length);
+    const parts = [];
+    if (n) parts.push(n + ' of ' + CONFIG.components.length + ' versions');
+    if (nl) parts.push(nl + ' of 2 lamp counts');
+    $('scanStatus').textContent = parts.length === 0
+      ? 'No versions or lamp counts found. Type them in, or try a sharper photo.'
+      : 'Found ' + parts.join(' and ') + '.' + (kept ? ' Kept ' + kept + ' you had typed.' : '') + ' Check each one.';
   }
 
   async function onScan(file) {
@@ -303,7 +310,13 @@
       const tag = $('tag-' + id);
       if (tag) tag.remove();
     } else if (f.startsWith('a-')) state.after[f.slice(2)] = v;
-    else if (f.startsWith('lamp-')) state.lamps[f.slice(5)] = v;
+    else if (f.startsWith('lamp-')) {
+      const id = f.slice(5);
+      state.lamps[id] = v;
+      state.fromPhoto = state.fromPhoto.filter((x) => x !== id);
+      const tag = $('tag-' + id);
+      if (tag) tag.remove();
+    }
     else if (f.startsWith('comment-')) state.comments[f.slice(8)] = v;
     else if (f === 'customer') state.customer = v;
     save();
