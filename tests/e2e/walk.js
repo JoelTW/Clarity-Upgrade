@@ -40,7 +40,10 @@ const [base, out] = process.argv.slice(2);
     await page.screenshot({ path: `${out}/${name}-4-icd.png`, fullPage: true });
     await page.click('#nextBtn'); await page.click('#nextBtn'); // pulsewidth, fluence
     await page.click('#fluence1064-pass'); await page.click('#fluence755-pass');
-    await page.click('#nextBtn'); await page.click('#nextBtn'); // verify, summary
+    await page.click('#nextBtn'); // verify
+    await page.click('#verify1064-pass'); await page.click('#verify755-pass');
+    await page.screenshot({ path: `${out}/${name}-6-verify.png`, fullPage: true });
+    await page.click('#nextBtn'); // summary
     const note = await page.textContent('#note-workOrder');
     await page.screenshot({ path: `${out}/${name}-5-summary.png`, fullPage: true });
     console.log(name, '| first step count:', count, '| resumed at:', resumed);

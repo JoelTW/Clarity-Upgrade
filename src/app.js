@@ -114,6 +114,13 @@
           '<textarea id="cm-' + item.key + '" data-field="comment-' + item.key + '">' + esc(state.comments[item.key]) + '</textarea>' : '') +
         '</div></li>';
     }
+    if (item.type === 'table') {
+      return '<li class="item ref"><div class="item-main"><div class="note-title">' + esc(item.title) + '</div>' +
+        '<p class="muted">' + esc(item.setup) + '</p>' +
+        '<table class="ref-table"><thead><tr><th>#</th>' + item.columns.map((c) => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' +
+        item.rows.map((r, k) => '<tr><td>' + (k + 1) + '</td>' + r.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') +
+        '</tbody></table></div></li>';
+    }
     const done = !!state.ticks[key];
     const img = item.img ? esc(item.img) : '';
     return '<li class="item' + (done ? ' done' : '') + '"><div class="item-main">' +

@@ -132,6 +132,8 @@
     values.icd_check = checkText(checks.icd, comments.icd);
     values.fluence_1064 = checkText(checks.fluence1064, comments.fluence1064);
     values.fluence_755 = checkText(checks.fluence755, comments.fluence755);
+    values.verify_1064 = checkText(checks.verify1064, comments.verify1064);
+    values.verify_755 = checkText(checks.verify755, comments.verify755);
     const lamps = state.lamps || {};
     for (const id of ['l1064', 'l755']) {
       const n = toCount(lamps[id]);
@@ -160,6 +162,8 @@
     icd_check: 'ICD check: Pass, or Fail with a comment',
     fluence_1064: '1064nm fluence check: Pass, or Fail with a comment',
     fluence_755: '755nm fluence check: Pass, or Fail with a comment',
+    verify_1064: '1064nm user verification: Pass, or Fail with a comment',
+    verify_755: '755nm user verification: Pass, or Fail with a comment',
     l1064: '1064nm lamp count',
     l755: '755nm lamp count',
   };

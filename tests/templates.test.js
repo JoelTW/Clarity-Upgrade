@@ -10,7 +10,7 @@ function job(over = {}) {
     lamps: { l1064: '18420', l755: '9115' },
     noErrors: true,
     uses134A: true,
-    checks: { icd: 'pass', fluence1064: 'pass', fluence755: 'pass' },
+    checks: { icd: 'pass', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass', verify755: 'pass' },
     comments: {},
     ...over,
   };
@@ -49,14 +49,14 @@ test('a missing lamp count blocks the work order note', () => {
 });
 
 test('a Fail without a comment blocks the note', () => {
-  const card = summaryCards(job({ checks: { icd: 'fail', fluence1064: 'pass', fluence755: 'pass' } }), CONFIG)[0];
+  const card = summaryCards(job({ checks: { icd: 'fail', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass', verify755: 'pass' } }), CONFIG)[0];
   assert.deepEqual(card.missing, ['icd_check']);
   assert.equal(card.blocked, true);
   assert.match(missingLabel('icd_check'), /comment/i);
 });
 
 test('a Fail with a comment is written into the note', () => {
-  const card = summaryCards(job({ checks: { icd: 'fail', fluence1064: 'pass', fluence755: 'pass' }, comments: { icd: 'Stayed at 5/5/5' } }), CONFIG)[0];
+  const card = summaryCards(job({ checks: { icd: 'fail', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass', verify755: 'pass' }, comments: { icd: 'Stayed at 5/5/5' } }), CONFIG)[0];
   assert.equal(card.blocked, false);
   assert.match(card.text, /ICD auto activation \(10\/10\/10\): Fail: Stayed at 5\/5\/5/);
 });
@@ -70,4 +70,15 @@ test('the complete job gives one unblocked work order note', () => {
 test('the bulb note appears only when a lamp count trips its threshold', () => {
   const cfg = { ...CONFIG, lampThresholds: { l1064: 15000, l755: null } };
   assert.deepEqual(summaryCards(job(), cfg).map((c) => c.id), ['workOrder', 'bulbFollowUp']);
+});
+
+test('user verification results are written into the work order note', () => {
+  const card = summaryCards(job({ checks: { icd: 'pass', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass', verify755: 'fail' }, comments: { verify755: 'Error at 300 ms / 22 J' } }), CONFIG)[0];
+  assert.match(card.text, /User verification 1064nm: Pass/);
+  assert.match(card.text, /User verification 755nm: Fail: Error at 300 ms \/ 22 J/);
+});
+
+test('a missing user verification result blocks the note', () => {
+  const card = summaryCards(job({ checks: { icd: 'pass', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass' } }), CONFIG)[0];
+  assert.deepEqual(card.missing, ['verify_755']);
 });
