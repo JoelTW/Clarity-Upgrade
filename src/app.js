@@ -26,6 +26,7 @@
     return fresh();
   }
   let state = load();
+  let ocrOk = null; // null = still checking, true/false once known
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
 
   const steps = () => L.visibleSteps(CONFIG, state);
@@ -57,7 +58,7 @@
   function versionsBody() {
     const status = L.checkVersions(state.versions, CONFIG.components);
     return '<section class="card"><h2>VERSIONS</h2>' +
-      '<label class="btn outline small row" style="justify-content:center" for="scanFile">' + ICON.cam + 'Scan the version screen</label>' +
+      '<label class="btn outline small row" style="justify-content:center" for="scanFile" id="scanLabel"' + (ocrOk === false ? ' hidden' : '') + '>' + ICON.cam + 'Scan the version screen</label>' +
       '<input type="file" id="scanFile" accept="image/*" capture="environment" hidden>' +
       '<div class="row" style="justify-content:space-between"><span class="status" id="scanStatus" role="status"></span>' +
       '<button type="button" class="link" id="pasteToggle">Paste text instead</button></div>' +
@@ -173,7 +174,14 @@
       if (step.capture === 'after:gui') body += afterBody('gui');
     }
     $('main').innerHTML = body;
-    if (step.capture === 'versions') $('callout').innerHTML = calloutHtml();
+    if (step.capture === 'versions') {
+      $('callout').innerHTML = calloutHtml();
+      if (ocrOk === false) {
+        $('pasteBox').hidden = false;
+        $('pasteToggle').hidden = true;
+        $('scanStatus').textContent = 'Copy the version screen text with Google Lens, then paste it here.';
+      }
+    }
 
     $('backBtn').disabled = i === 0;
     $('backBtn').style.visibility = i === 0 ? 'hidden' : 'visible';
@@ -348,4 +356,7 @@
   });
 
   render();
+  if (window.ClarityOCR) {
+    window.ClarityOCR.available().then((ok) => { ocrOk = ok; if (!ok && current().step.capture === 'versions') render(); });
+  } else ocrOk = false;
 }

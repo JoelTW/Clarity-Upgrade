@@ -46,5 +46,15 @@
     return data.text || '';
   }
 
-  window.ClarityOCR = { readImageText };
+  // The OCR engine ships only where its vendor files are deployed with the page.
+  let availability = null;
+  function available() {
+    if (!availability) {
+      availability = fetch('vendor/tesseract/tesseract.min.js', { method: 'HEAD' })
+        .then((r) => r.ok).catch(() => false);
+    }
+    return availability;
+  }
+
+  window.ClarityOCR = { readImageText, available };
 })();
