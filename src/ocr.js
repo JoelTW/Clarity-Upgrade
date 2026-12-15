@@ -1,1 +1,49 @@
-// Filled in by Task 7.
+// Reads text from a photo on the device itself, with Tesseract.js loaded from
+// this page's own files (vendor/tesseract). Nothing is uploaded anywhere.
+(function () {
+  'use strict';
+  let workerPromise = null;
+  let onProgress = null;
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      if (window.Tesseract) return resolve();
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error('Could not load ' + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  function abs(path) { return new URL(path, document.baseURI).href; }
+
+  async function getWorker() {
+    if (!workerPromise) {
+      workerPromise = (async () => {
+        await loadScript('vendor/tesseract/tesseract.min.js');
+        return window.Tesseract.createWorker('eng', 1, {
+          workerPath: abs('vendor/tesseract/worker.min.js'),
+          corePath: abs('vendor/tesseract/core'),
+          langPath: abs('vendor/tesseract/lang'),
+          workerBlobURL: false,
+          logger: (m) => {
+            if (!onProgress) return;
+            if (m.status === 'recognizing text') onProgress('Reading photo… ' + Math.round(m.progress * 100) + '%');
+            else if (/load|initializ/i.test(m.status)) onProgress('Getting the reader ready (first time only)…');
+          },
+        });
+      })().catch((e) => { workerPromise = null; throw e; });
+    }
+    return workerPromise;
+  }
+
+  async function readImageText(file, progress) {
+    onProgress = progress || null;
+    const worker = await getWorker();
+    const { data } = await worker.recognize(file);
+    return data.text || '';
+  }
+
+  window.ClarityOCR = { readImageText };
+})();
