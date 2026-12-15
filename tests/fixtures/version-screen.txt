@@ -1,0 +1,6 @@
+SYSTEM INFORMATION
+ML System FW Version : 1.06
+ML16 MFC FW Version l.04
+ML16 Handpiece FW Version: V1.05
+GUI Version 1.11
+Lamp Shot Count 18420

@@ -34,7 +34,47 @@
     return out;
   }
 
-  const api = { parseVersion, compareVersions, checkVersions };
+  // A version-like token; OCR often reads 1 as l/I and 0 as O, so allow those
+  // inside the token and repair them afterwards.
+  const VERSION_TOKEN = /(?:^|[\s:=])[vV]?\s*([0-9lIO]+[.,][0-9lIO]+(?:\.[0-9]+)?)(?=$|[\s,;)])/;
+
+  function repairToken(tok) {
+    return tok.replace(/[lI]/g, '1').replace(/O/g, '0').replace(/,/g, '.');
+  }
+
+  // OCR text -> { id: 'x.yy' } for each component whose label line holds a version.
+  function extractVersions(text, components) {
+    const found = {};
+    for (const line of String(text || '').split(/\r?\n/)) {
+      const lower = line.toLowerCase();
+      let best = null, bestScore = 0;
+      for (const c of components) {
+        const score = c.match.filter((k) => lower.includes(k.toLowerCase())).length;
+        if (score === c.match.length && score > bestScore) { best = c; bestScore = score; }
+      }
+      if (!best || found[best.id]) continue;
+      const m = line.match(VERSION_TOKEN);
+      if (!m) continue;
+      const tok = repairToken(m[1]);
+      if (parseVersion(tok)) found[best.id] = tok;
+    }
+    return found;
+  }
+
+  // Fill only fields the tech has not typed into; report which were filled.
+  function mergeOcr(current, found) {
+    const values = { ...current };
+    const filledIds = [];
+    for (const [id, v] of Object.entries(found)) {
+      if (values[id] == null || String(values[id]).trim() === '') {
+        values[id] = v;
+        filledIds.push(id);
+      }
+    }
+    return { values, filledIds };
+  }
+
+  const api = { parseVersion, compareVersions, checkVersions, extractVersions, mergeOcr };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityLogic = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
