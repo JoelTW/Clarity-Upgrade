@@ -105,13 +105,13 @@
       },
       {
         id: 'verify', title: 'User verifications',
-        intro: 'Quick reference. For each row: set pulse width and fluence, pulse rate Single, press Standby and wait for the internal calibration. READY means it passed. If the system reports an error, contact Technical Support.',
+        intro: 'Quick reference. For each row: set the pulse width, fluence and pulse rate, press Standby and wait for the internal calibration. READY means it passed. If the system reports an error, contact Technical Support.',
         items: [
           { type: 'table', title: '1064nm', setup: '18mm spot cartridge, system at 1064nm, delivery fiber out of the holster.',
-            columns: ['Pulse width', 'Fluence'], rows: [['0.30', '0.60'], ['0.30', '3.8'], ['1.0', '0.80'], ['1.0', '11'], ['20', '2.6'], ['20', '38'], ['300', '2.8'], ['300', '38']] },
+            columns: ['Pulse width', 'Fluence', 'Pulse rate'], rows: [['0.30', '0.60', 'Single'], ['0.30', '3.8', 'Single'], ['1.0', '0.80', 'Single'], ['1.0', '11', 'Single'], ['20', '2.6', 'Single'], ['20', '38', 'Single'], ['300', '2.8', 'Single'], ['300', '38', 'Single']] },
           { type: 'check', key: 'verify1064', text: '1064nm: every row reached READY with no error.' },
           { type: 'table', title: '755nm', setup: '18mm spot cartridge, system at 755nm, delivery fiber out of the holster.',
-            columns: ['Pulse width', 'Fluence'], rows: [['0.30', '0.28'], ['0.30', '3.2'], ['1.0', '1.0'], ['1.0', '9.0'], ['20', '2.4'], ['20', '22'], ['300', '3.0'], ['300', '22']] },
+            columns: ['Pulse width', 'Fluence', 'Pulse rate'], rows: [['0.30', '0.28', 'Single'], ['0.30', '3.2', 'Single'], ['1.0', '1.0', 'Single'], ['1.0', '9.0', 'Single'], ['20', '2.4', 'Single'], ['20', '22', 'Single'], ['300', '3.0', 'Single'], ['300', '22', 'Single']] },
           { type: 'check', key: 'verify755', text: '755nm: every row reached READY with no error.' },
         ],
       },
