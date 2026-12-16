@@ -46,10 +46,12 @@
   function extractVersions(text, components) {
     const found = {};
     for (const line of String(text || '').split(/\r?\n/)) {
-      const lower = line.toLowerCase();
+      // "M.F.C." and "MF.C." -> "mfc"; a pattern also catches misreads like "MECC".
+      const lower = line.toLowerCase().replace(/\./g, '');
       let best = null, bestScore = 0;
       for (const c of components) {
-        const score = c.match.filter((k) => lower.includes(k.toLowerCase())).length;
+        let score = c.match.filter((k) => lower.includes(k.toLowerCase())).length;
+        if (score < c.match.length && c.pattern && c.pattern.test(lower)) score = c.match.length;
         if (score === c.match.length && score > bestScore) { best = c; bestScore = score; }
       }
       if (!best || found[best.id]) continue;
@@ -61,16 +63,18 @@
     return found;
   }
 
-  // OCR text -> { l1064: '912345', l755: '120004' }. A lamp line names the
-  // wavelength (1064 / 755) or the laser (Yag / Alex) and holds a count.
-  const LAMPS = [{ id: 'l1064', re: /\b1064\s*(?:nm)?\b|\byag\b/i }, { id: 'l755', re: /\b755\s*(?:nm)?\b|\balex/i }];
+  // OCR text -> { l1064: '886840', l755: '712190' }. The Service screen shows
+  // User Shot, Lamp and System counts per laser; only the "Lamp Count (1064)"
+  // and "Lamp Count (755)" rows count. A row the reader garbled gives nothing,
+  // so the tech types it rather than getting a wrong number.
+  const LAMPS = [{ id: 'l1064', re: /\b1064\s*(?:nm)?\b/i }, { id: 'l755', re: /\b755\s*(?:nm)?\b/i }];
   function extractLampCounts(text) {
     const found = {};
     for (const line of String(text || '').split(/\r?\n/)) {
+      if (!/l?amp\s*count/i.test(line) || /user|shot|system/i.test(line)) continue;
       const lamp = LAMPS.find((l) => l.re.test(line));
       if (!lamp || found[lamp.id]) continue;
-      const rest = line.replace(lamp.re, ' ');
-      const m = rest.match(/\b\d{1,3}(?:,\d{3})+\b|\b\d+\b/);
+      const m = line.replace(lamp.re, ' ').match(/\b\d{1,3}(?:,\d{3})+\b|\b\d{4,}\b/);
       if (m) found[lamp.id] = m[0].replace(/,/g, '');
     }
     return found;

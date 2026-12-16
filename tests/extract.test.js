@@ -42,15 +42,40 @@ test('extractLampCounts reads 1064nm and 755nm counts with commas', () => {
     { l1064: '912345', l755: '120004' });
 });
 
-test('extractLampCounts knows Yag as 1064 and Alex as 755', () => {
-  assert.deepEqual(extractLampCounts('Yag lamp shots 45210\nAlex lamp shots 1003456'),
-    { l1064: '45210', l755: '1003456' });
-});
-
 test('extractLampCounts does not take the wavelength itself as the count', () => {
-  assert.deepEqual(extractLampCounts('1064 nm lamp\n755nm Lamp Count: 88'), { l755: '88' });
+  assert.deepEqual(extractLampCounts('Lamp Count (1064)\nLamp Count (755) 8800'), { l755: '8800' });
 });
 
 test('extractLampCounts ignores lines that are not lamp lines', () => {
   assert.deepEqual(extractLampCounts(fixture), {});
+});
+
+// OCR text from Joel's real photos of the Service screen (2026-12-15).
+const C = require('../src/data.js');
+const real = (n) => fs.readFileSync(path.join(__dirname, `fixtures/real-ocr-${n}.txt`), 'utf8');
+
+test('real photo 1: reads GUI, System and the MFC line read as "MECC"', () => {
+  assert.deepEqual(extractVersions(real(1), C.components), { gui: '1.05', sys: '1.06', mfc: '1.01' });
+});
+
+test('real photo 2: reads all four, with MFC written "MF.C."', () => {
+  assert.deepEqual(extractVersions(real(2), C.components), { gui: '1.06', sys: '1.05', mfc: '1.02', hp: '1.03' });
+});
+
+test('extractVersions reads "M.F.C." as MFC', () => {
+  assert.deepEqual(extractVersions('ML16 M.F.C. FW Ver 1.02', C.components), { mfc: '1.02' });
+});
+
+test('extractVersions does not take the Power FW line for anything', () => {
+  assert.deepEqual(extractVersions('ML16 Power FW Ver 1.05 F', C.components), {});
+});
+
+test('extractLampCounts fills nothing rather than a wrong number on real photos', () => {
+  for (const n of [1, 2, 3]) assert.deepEqual(extractLampCounts(real(n)), {}, 'photo ' + n);
+});
+
+test('extractLampCounts takes the Lamp Count row, not User Shot or System Count', () => {
+  const t = 'User Shot Count (1064) Reset 857,657 Read\nLamp Count (1064) Reset 886,840 Read\nSystem Count(1064) Reset 881,908 Read\n' +
+    'User Shot Count(755) Reset 689,311 Read\nLamp Count (755) Reset 712,190 Read\nSystem Count (755) Reset 641,554 Read\n1064 All 755 All 1064, 755 Capture';
+  assert.deepEqual(extractLampCounts(t), { l1064: '886840', l755: '712190' });
 });

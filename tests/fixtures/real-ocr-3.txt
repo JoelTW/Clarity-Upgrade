@@ -1,0 +1,31 @@
+SS aay g % |
+Si Naa -_ ;
+= TENE Es PEL i 1 1 I il li i i le i —
+| | service [Debug | Status | T.Setup | H.Setup | S.Setup | C.Setup | E.Setup | Deviceset | Editor | =
+Sona ML16 GUI SW Ver 1.06 Petag £0 =
+&8F B® MLi6 System FW Ver 1.05 Check | Device Name : XXXXXX . =
+NE Device ID : 0000-XXXXXXXX 
+$a ML16 Power FW Ver 1.05 F Check | — ==
+ss Control Pannel | =
+& ML16 Handpiece FW Ver 1.05 Check | Touch | Memory | =
+EL [ shot Count (1( Reset | aad Ho Read | DateTime Sound | | EF |
+x LL . LL Ho LL a : | = = 3
+: amp Count (1064) 1 HIE | "| Read | Display Sys KeyBoard | f
+i n Count(1064) Reset | | Read | Quit | =
+3 er Shot Count(7: Reset | Read i | = [ EC
+: a | =e Change Heol 5
+i fe | . | Password = =F
+3 POE LA] Reset Le Read 5
+: System Count Reset | Cf read | Shoe | Rests |] BEES -
+: nent Reset | | Read | GUI Upgrade | ControlBox | = =
+: | ser Memory 1064 All | 755 All | 1064, 755 Capture | Reset Cal Fault Message =
+La 1) Peak Voltage © = | Wo | .
+i te :
+a BA rR RR Ge § 4 5 [a Delete 5
+2) AD BEY Simmer On| To Standby |r FERS .
+| _PVvalue [| | [smmeron] ; il | | me
+3) Energy Pulse Width fi [mm iL 1 8 0 3 0 Tee
+| Pulse Rate hE
+Coad Ties LE ; oo i 4
+KeyBoard | spor se SEE a Slaw hi i
+
