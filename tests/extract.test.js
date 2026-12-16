@@ -79,3 +79,16 @@ test('extractLampCounts takes the Lamp Count row, not User Shot or System Count'
     'User Shot Count(755) Reset 689,311 Read\nLamp Count (755) Reset 712,190 Read\nSystem Count (755) Reset 641,554 Read\n1064 All 755 All 1064, 755 Capture';
   assert.deepEqual(extractLampCounts(t), { l1064: '886840', l755: '712190' });
 });
+
+// Review fix 1: a count must never be read as a version.
+test('extractVersions does not read a System Count row as the System version', () => {
+  assert.deepEqual(extractVersions('ML16 Syst3m FW Ver 1.O6\nSystem Count(1064) Reset 881,908 Read', C.components), {});
+});
+
+test('extractVersions leaves out a version the reader split ("1.0 5")', () => {
+  assert.deepEqual(extractVersions('ML16 Handpiece FW Ver 1.0 5', C.components), {});
+});
+
+test('real photo 3: reads GUI, System and Handpiece', () => {
+  assert.deepEqual(extractVersions(real(3), C.components), { gui: '1.06', sys: '1.05', hp: '1.05' });
+});

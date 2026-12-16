@@ -36,7 +36,11 @@
 
   // A version-like token; OCR often reads 1 as l/I and 0 as O, so allow those
   // inside the token and repair them afterwards.
-  const VERSION_TOKEN = /(?:^|[\s:=])[vV]?\s*([0-9lIO]+[.,][0-9lIO]+(?:\.[0-9]+)?)(?=$|[\s,;)])/;
+  // Versions on the Service screen always look like 1.05: one or two digits, a
+  // dot, two digits. Anything else (881,908 or a split "1.0 5") is not a version.
+  const VERSION_TOKEN = /(?:^|[\s:=])[vV]?\s*([0-9lIO]{1,2}[.,][0-9lIO]{2})(?=$|[\s,;)])/;
+  // Count rows share words like "System" with version rows; never read them as versions.
+  const NOT_A_VERSION_LINE = /count|shot|reset/i;
 
   function repairToken(tok) {
     return tok.replace(/[lI]/g, '1').replace(/O/g, '0').replace(/,/g, '.');
@@ -54,7 +58,7 @@
         if (score < c.match.length && c.pattern && c.pattern.test(lower)) score = c.match.length;
         if (score === c.match.length && score > bestScore) { best = c; bestScore = score; }
       }
-      if (!best || found[best.id]) continue;
+      if (!best || found[best.id] || NOT_A_VERSION_LINE.test(line)) continue;
       const m = line.match(VERSION_TOKEN);
       if (!m) continue;
       const tok = repairToken(m[1]);

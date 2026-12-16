@@ -47,11 +47,13 @@
   }
 
   // The OCR engine ships only where its vendor files are deployed with the page.
+  // A GET (not HEAD) so the service worker can answer from its cache offline.
   let availability = null;
   function available() {
     if (!availability) {
-      availability = fetch('vendor/tesseract/tesseract.min.js', { method: 'HEAD' })
-        .then((r) => r.ok).catch(() => false);
+      availability = fetch('vendor/tesseract/tesseract.min.js')
+        .then((r) => r.ok).catch(() => false)
+        .then((ok) => { if (!ok) availability = null; return ok; });
     }
     return availability;
   }

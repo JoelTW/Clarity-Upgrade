@@ -1,8 +1,17 @@
-// Offline support: the app shell is cached on install; everything else
-// (photo reader files, step photos) is cached the first time it is fetched.
-const VERSION = 'clarity2-v2';
+// Offline support.
+// - App files and step photos: network first (3 s limit), cached copy when
+//   offline or slow. A failed response never replaces a good cached copy.
+// - Photo reader (vendor/tesseract, ~17 MB): kept in its own cache that app
+//   updates do not wipe, and downloaded in the background when the page asks
+//   ('precache-ocr'), so scanning works offline without a scan while online.
+const VERSION = 'clarity2-v3';
+const OCR_CACHE = 'clarity2-ocr-v1';
 const SHELL = ['./', 'index.html', 'styles.css', 'data.js', 'logic.js', 'jobs.js', 'ocr.js', 'app.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'img/placeholder.svg'];
+const OCR_FILES = ['vendor/tesseract/tesseract.min.js', 'vendor/tesseract/worker.min.js',
+  'vendor/tesseract/core/tesseract-core-lstm.wasm.js', 'vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js',
+  'vendor/tesseract/core/tesseract-core-relaxedsimd-lstm.wasm.js', 'vendor/tesseract/lang/eng.traineddata',
+  'vendor/tesseract/LICENSE'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -10,26 +19,45 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== OCR_CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+
+async function precacheOcr() {
+  const c = await caches.open(OCR_CACHE);
+  for (const f of OCR_FILES) {
+    const url = new URL(f, self.registration.scope).href;
+    if (await c.match(url)) continue;
+    try { const r = await fetch(url); if (r.ok) await c.put(url, r); } catch (err) { return; } // offline: try next time
+  }
+}
+
+self.addEventListener('message', (e) => {
+  if (e.data === 'precache-ocr') e.waitUntil(precacheOcr());
+});
+
+function networkFirst(req) {
+  const fromCache = () => caches.match(req, { ignoreSearch: true });
+  const net = fetch(req).then((r) => {
+    if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+    return r;
+  });
+  const slow = new Promise((resolve) => setTimeout(resolve, 3000)).then(fromCache);
+  // Whichever answers first wins; a slow cache miss still waits for the network.
+  return Promise.race([net.catch(fromCache), slow.then((hit) => hit || net)])
+    .then((r) => r || net)
+    .catch(() => fromCache());
+}
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  const isShell = SHELL.some((p) => url.pathname.endsWith(p.replace('./', '/')));
-  if (isShell) {
-    // Network first so updates show up; cache when offline.
-    e.respondWith(fetch(e.request).then((r) => {
-      const copy = r.clone();
-      caches.open(VERSION).then((c) => c.put(e.request, copy));
+  if (url.pathname.includes('/vendor/')) {
+    e.respondWith(caches.open(OCR_CACHE).then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((r) => {
+      if (r.ok) c.put(e.request, r.clone());
       return r;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+    }))));
   } else {
-    // Cache first for large, rarely changing files (OCR engine, photos).
-    e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => {
-      if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
-      return r;
-    })));
+    e.respondWith(networkFirst(e.request));
   }
 });
