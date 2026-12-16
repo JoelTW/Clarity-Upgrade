@@ -97,3 +97,16 @@ test('mergeOcr lets a second photo replace values the first photo filled, not ty
   assert.deepEqual(mergeOcr({ sys: '1.07', mfc: '1.01' }, { sys: '1.06', mfc: '1.04' }, ['mfc']),
     { values: { sys: '1.07', mfc: '1.04' }, filledIds: ['mfc'] });
 });
+
+// Joel's photo 2 read at full size: "GUI" came out as "GUT".
+test('extractVersions knows the GUI line by "SW Ver" even when GUI is misread', () => {
+  assert.deepEqual(extractVersions('B M6 GUT SW Ver 1.06 Debug Off', C.components), { gui: '1.06' });
+  assert.deepEqual(extractVersions('MLI6 GUl SW Ver 1.06', C.components), { gui: '1.06' });
+});
+
+const { combineReadings } = require('../src/logic.js');
+test('combineReadings keeps what any reading found and drops values readings disagree on', () => {
+  assert.deepEqual(combineReadings([{ gui: '1.06', sys: '1.05' }, { sys: '1.05', mfc: '1.02' }, { gui: '1.08', hp: '1.03' }]),
+    { sys: '1.05', mfc: '1.02', hp: '1.03' });
+  assert.deepEqual(combineReadings([]), {});
+});

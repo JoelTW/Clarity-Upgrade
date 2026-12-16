@@ -13,7 +13,7 @@
 
   const CONFIG = {
     components: [
-      { id: 'gui', short: 'GUI', label: 'ML GUI', min: '1.13', match: ['gui'], kind: 'gui' },
+      { id: 'gui', short: 'GUI', label: 'ML GUI', min: '1.13', match: ['gui'], pattern: /\bsw\s*ver\b|\bgu[il1|t]\b/, kind: 'gui' },
       { id: 'sys', short: 'System', label: 'ML System FW', min: '1.08', match: ['system'], kind: 'fw' },
       { id: 'mfc', short: 'MFC', label: 'ML16 MFC FW', min: '1.04', match: ['mfc'], pattern: /\bm\s?[fe]\s?c/, kind: 'fw' },
       { id: 'hp', short: 'Handpiece', label: 'ML16 Handpiece FW', min: '1.05', match: ['handpiece'], kind: 'fw' },

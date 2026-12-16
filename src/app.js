@@ -324,11 +324,9 @@
   }
 
   // ---------- photo ----------
-  function applyText(text) {
-    const found = L.extractVersions(text, CONFIG.components);
+  function applyFound(found, lampsFound) {
     const r = L.mergeOcr(state.versions, found, state.fromPhoto);
     state.versions = r.values;
-    const lampsFound = L.extractLampCounts(text);
     const lr = L.mergeOcr(state.lamps, lampsFound, state.fromPhoto);
     state.lamps = lr.values;
     state.fromPhoto = Array.from(new Set(state.fromPhoto.concat(r.filledIds, lr.filledIds)));
@@ -351,18 +349,28 @@
     // The photo belongs to the job that was open when it was taken; if the tech
     // has moved on by the time reading finishes, the result is dropped.
     const startedIn = job && job.id;
-    let text;
+    const here = () => job && job.id === startedIn;
+    // The reader's result depends on the photo's size (a line it misses at one
+    // size it reads at another), so read it at three sizes and combine.
+    const readings = [], lampReadings = [];
     try {
-      setScanStatus('Reading photo…');
-      const small = await shrinkImage(file);
-      text = await window.ClarityOCR.readImageText(small, (msg) => { if (job && job.id === startedIn) setScanStatus(msg); });
+      for (let k = 0; k < SCAN_SIZES.length; k++) {
+        if (!here()) return;
+        const pass = ' (pass ' + (k + 1) + ' of ' + SCAN_SIZES.length + ')';
+        setScanStatus('Reading photo…' + pass);
+        const img = await shrinkImage(file, SCAN_SIZES[k]);
+        const text = await window.ClarityOCR.readImageText(img, (msg) => { if (here()) setScanStatus(msg + (/Reading/.test(msg) ? pass : '')); });
+        readings.push(L.extractVersions(text, CONFIG.components));
+        lampReadings.push(L.extractLampCounts(text));
+      }
     } catch (e) {
-      if (job && job.id === startedIn) setScanStatus('Could not read the photo. Type the versions in.');
+      if (here()) setScanStatus('Could not read the photo. Type the versions in.');
       return;
     }
-    if (!job || job.id !== startedIn) return;
-    applyText(text);
+    if (!here()) return;
+    applyFound(L.combineReadings(readings), L.combineReadings(lampReadings));
   }
+  const SCAN_SIZES = [1200, 1600, 2000];
 
   // Phone photos are 12+ MP; the reader is much faster on ~2000 px and reads the
   // screen text just as well.

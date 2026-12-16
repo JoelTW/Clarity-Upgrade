@@ -85,6 +85,21 @@
   }
 
   // Fill only fields the tech has not typed into; report which were filled.
+  // The same photo read at several sizes: keep a value most readings that saw
+  // it agree on; a tie (1.06 vs 1.08) is left blank rather than guessed.
+  function combineReadings(readings) {
+    const votes = {};
+    for (const r of readings) for (const [id, v] of Object.entries(r)) (votes[id] = votes[id] || []).push(v);
+    const out = {};
+    for (const [id, vs] of Object.entries(votes)) {
+      const counts = {};
+      for (const v of vs) counts[v] = (counts[v] || 0) + 1;
+      const [best, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+      if (n * 2 > vs.length) out[id] = best;
+    }
+    return out;
+  }
+
   // fromPhoto: ids an earlier photo filled and the tech has not edited; a new
   // photo may replace those.
   function mergeOcr(current, found, fromPhoto = []) {
@@ -251,7 +266,7 @@
   }
 
   const api = {
-    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, mergeOcr,
+    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, mergeOcr,
     conditions, visibleSteps, lampFlags, toCount,
     buildValues, renderLines, summaryCards, missingLabel, lineFlags,
   };
