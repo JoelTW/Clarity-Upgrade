@@ -116,6 +116,23 @@
     return out;
   }
 
+  // Yellow counts on the Service screen, top to bottom: User Shot, Lamp, System
+  // (1064), the same for 755, then Treatment History. words: [{ text, conf }]
+  // from the digits-only pass. Lamp counts are the 2nd and 5th. Position is
+  // only trusted when exactly 7 counts were seen, at most one of them
+  // misformatted, and both lamp counts well formed; otherwise nothing.
+  const COUNT_FORMAT = /^\d{1,3}(,\d{3})+$/;
+  function lampCountsFromWords(words) {
+    const counts = words.filter((w) => w.text.includes(','));
+    const none = { values: {}, conf: {} };
+    if (counts.length !== 7) return none;
+    if (counts.filter((w) => !COUNT_FORMAT.test(w.text)).length > 1) return none;
+    const a = counts[1], b = counts[4];
+    if (!COUNT_FORMAT.test(a.text) || !COUNT_FORMAT.test(b.text)) return none;
+    return { values: { l1064: a.text.replace(/,/g, ''), l755: b.text.replace(/,/g, '') },
+      conf: { l1064: Math.round(a.conf), l755: Math.round(b.conf) } };
+  }
+
   // combineReadings with scores: the agreed value keeps its best score.
   function combineScored(readings) {
     const found = combineReadings(readings.map((r) => r.found));
@@ -221,6 +238,8 @@
     values.energy_note = issueNote([['verify1064', '1064nm'], ['verify755', '755nm']], checks, comments);
     const lamps = state.lamps || {};
     for (const id of ['l1064', 'l755']) {
+      // A count read from a photo stays missing until the tech confirms it.
+      if ((state.lampsToCheck || []).includes(id)) continue;
       const n = toCount(lamps[id]);
       if (n != null) values[id] = commas(n);
     }
@@ -278,8 +297,8 @@
     customer: 'Customer contact name',
     ops_note: 'ICD and high fluence checks: Pass, or Fail with a comment',
     energy_note: 'User verifications: Pass, or Fail with a comment',
-    l1064: '1064nm lamp count',
-    l755: '755nm lamp count',
+    l1064: '1064nm lamp count (type it, or confirm the one read from the photo)',
+    l755: '755nm lamp count (type it, or confirm the one read from the photo)',
   };
   function missingLabel(key) { return MISSING_LABELS[key] || key; }
 
@@ -294,7 +313,7 @@
   }
 
   const api = {
-    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, combineScored, extractVersionsScored, allFound, mergeOcr,
+    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, combineScored, extractVersionsScored, allFound, lampCountsFromWords, mergeOcr,
     conditions, visibleSteps, lampFlags, toCount,
     buildValues, renderLines, summaryCards, missingLabel, lineFlags,
   };

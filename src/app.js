@@ -16,7 +16,7 @@
 
   function fresh() {
     return { step: 'versions', versions: {}, after: {}, lamps: {}, noErrors: null, uses134A: null, bootOk: null, customer: '',
-      checks: {}, comments: {}, ticks: {}, fromPhoto: [], photoConf: {} };
+      checks: {}, comments: {}, ticks: {}, fromPhoto: [], photoConf: {}, lampsToCheck: [] };
   }
   // ---------- saved jobs ----------
   const J = window.ClarityJobs;
@@ -104,10 +104,18 @@
   // Every value read from a photo asks for a check; a low reader score asks louder.
   const LOW_CONFIDENCE = 80;
   function photoTag(id) {
+    if (state.lampsToCheck.includes(id)) return '<span class="tag low" id="tag-' + id + '">Experimental: check it</span>';
     const c = state.photoConf[id];
     return c != null && c < LOW_CONFIDENCE
       ? '<span class="tag low" id="tag-' + id + '">Low confidence, check carefully</span>'
       : '<span class="tag" id="tag-' + id + '">From photo, check</span>';
+  }
+
+  // Lamp counts read from a photo are experimental: the notes wait until the
+  // tech ticks that they checked the number against the screen (or types it).
+  function lampConfirm(id) {
+    if (!state.lampsToCheck.includes(id)) return '';
+    return '<label class="tick small"><input type="checkbox" data-lampcheck="' + id + '"><span>I checked this against the screen</span></label>';
   }
 
   function versionRow(c, value, prefix, status) {
@@ -132,8 +140,8 @@
       CONFIG.components.map((c) => versionRow(c, state.versions[c.id], 'v-', status[c.id])).join('') +
       '</section>' +
       '<section class="card"><h2>LAMP COUNTS</h2>' + viewPhotoBtn('View photo to read the counts') + '<div class="grid2">' +
-      '<div><label for="l1064">1064nm</label>' + (state.fromPhoto.includes('l1064') ? photoTag('l1064') : '') + '<input type="text" inputmode="numeric" id="l1064" data-field="lamp-l1064" value="' + esc(state.lamps.l1064) + '"></div>' +
-      '<div><label for="l755">755nm</label>' + (state.fromPhoto.includes('l755') ? photoTag('l755') : '') + '<input type="text" inputmode="numeric" id="l755" data-field="lamp-l755" value="' + esc(state.lamps.l755) + '"></div>' +
+      '<div><label for="l1064">1064nm</label>' + (state.fromPhoto.includes('l1064') ? photoTag('l1064') : '') + '<input type="text" inputmode="numeric" id="l1064" data-field="lamp-l1064" value="' + esc(state.lamps.l1064) + '">' + lampConfirm('l1064') + '</div>' +
+      '<div><label for="l755">755nm</label>' + (state.fromPhoto.includes('l755') ? photoTag('l755') : '') + '<input type="text" inputmode="numeric" id="l755" data-field="lamp-l755" value="' + esc(state.lamps.l755) + '">' + lampConfirm('l755') + '</div>' +
       '</div></section><div id="callout"></div>';
   }
 
@@ -341,6 +349,7 @@
     for (const id of r.filledIds) state.photoConf[id] = conf[id];
     const lr = L.mergeOcr(state.lamps, lampsFound, state.fromPhoto);
     state.lamps = lr.values;
+    state.lampsToCheck = Array.from(new Set(state.lampsToCheck.concat(lr.filledIds)));
     state.fromPhoto = Array.from(new Set(state.fromPhoto.concat(r.filledIds, lr.filledIds)));
     save();
     render();
@@ -394,9 +403,17 @@
       if (here()) setScanStatus('Could not read the photo. Type the versions in.');
       return;
     }
+    // Experimental: lamp counts from the yellow digits (Joel is trying it out).
+    let lamps = L.combineReadings(lampReadings);
+    try {
+      if (!here()) return;
+      setScanStatus('Reading lamp counts (experimental)…');
+      const yellow = L.lampCountsFromWords(await window.ClarityOCR.readYellowDigits(file));
+      lamps = Object.assign({}, lamps, yellow.values);
+    } catch (e) { /* versions still count */ }
     if (!here()) return;
     const versions = L.combineScored(readings);
-    applyFound(versions.found, L.combineReadings(lampReadings), versions.conf);
+    applyFound(versions.found, lamps, versions.conf);
   }
   const SCAN_SIZES = [1600, 2000, 1200];
 
@@ -466,6 +483,11 @@
       const id = f.slice(5);
       state.lamps[id] = v;
       state.fromPhoto = state.fromPhoto.filter((x) => x !== id);
+      if (state.lampsToCheck.includes(id)) {
+        state.lampsToCheck = state.lampsToCheck.filter((x) => x !== id); // typed by the tech
+        const box = document.querySelector('[data-lampcheck="' + id + '"]');
+        if (box) box.closest('label').remove();
+      }
       const tag = $('tag-' + id);
       if (tag) tag.remove();
     }
@@ -486,6 +508,9 @@
       const c = CONFIG.components.find((x) => x.id === t.dataset.confirm);
       state.after[c.id] = t.checked ? c.min : '';
       save();
+    } else if (t.dataset.lampcheck) {
+      state.lampsToCheck = state.lampsToCheck.filter((x) => x !== t.dataset.lampcheck);
+      save(); render();
     } else if (t.dataset.field === 'noErrors') {
       state.noErrors = t.checked;
       save();

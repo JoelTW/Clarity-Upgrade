@@ -154,3 +154,11 @@ test('no service password appears in the steps or notes (public site)', () => {
   const text = JSON.stringify([CONFIG.steps, CONFIG.templates]);
   assert.doesNotMatch(text, /\b(?!1064\b)\d{4,6}\b/);
 });
+
+test('a lamp count read from the photo blocks the notes until the tech confirms it', () => {
+  const c = card(job({ lamps: { l1064: '886840', l755: '712190' }, lampsToCheck: ['l1064'] }), 'feResolution');
+  assert.equal(c.blocked, true);
+  assert.deepEqual(c.missing, ['l1064']);
+  assert.match(require('../src/logic.js').missingLabel('l1064'), /confirm/i);
+  assert.equal(card(job({ lamps: { l1064: '886840', l755: '712190' }, lampsToCheck: [] }), 'feResolution').blocked, false);
+});

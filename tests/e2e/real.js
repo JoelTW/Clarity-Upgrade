@@ -17,13 +17,14 @@ const { launch } = require('./browser');
     await page.waitForFunction(() => /Found|No versions|Could not/.test(document.getElementById('scanStatus').textContent), null, { timeout: 170000 });
     const vals = await page.evaluate(() => ['gui', 'sys', 'mfc', 'hp'].map((id) => id + '=' + document.getElementById('v-' + id).value).join(' ') +
       ' l1064=' + document.getElementById('l1064').value + ' l755=' + document.getElementById('l755').value);
+    const status = await page.textContent('#scanStatus');
     const tags = await page.$$eval('.tag', (els) => els.map((e) => e.id.slice(4) + ':' + (e.classList.contains('low') ? 'LOW' : 'ok')).join(' '));
     await page.click('[data-viewphoto] >> nth=0');
     const viewer = await page.isVisible('#viewer');
     if (out) await page.screenshot({ path: out + '/' + p.split('/').pop() + '-viewer.png' });
     await page.keyboard.press('Escape');
     if (out) await page.screenshot({ path: out + '/' + p.split('/').pop() + '-versions.png', fullPage: true });
-    console.log(p.split('/').pop(), '|', ((Date.now() - t0) / 1000).toFixed(1) + 's |', vals, '| tags', tags, '| viewer', viewer);
+    console.log(p.split('/').pop(), '|', ((Date.now() - t0) / 1000).toFixed(1) + 's |', vals, '| tags', tags, '| status', status, '| confirm boxes', await page.locator('[data-lampcheck]').count(), '| viewer', viewer);
   }
   await browser.close();
 })().catch((e) => { console.error('FAILED', e.message); process.exit(1); });
