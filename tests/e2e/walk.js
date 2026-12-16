@@ -11,6 +11,8 @@ const [base, out] = process.argv.slice(2);
     await page.goto(base + '/index.html');
     await page.evaluate(() => localStorage.clear());
     await page.reload();
+    await page.screenshot({ path: `${out}/${name}-0-home-empty.png`, fullPage: true });
+    await page.click('#startJob');
     await page.click('#bootOk-yes');
     await page.fill('#v-sys', '1.06');
     await page.fill('#v-mfc', '1.04');
@@ -24,7 +26,9 @@ const [base, out] = process.argv.slice(2);
     await page.check('[data-confirm=sys]');
     await page.screenshot({ path: `${out}/${name}-1b-firmware.png`, fullPage: true });
     await page.check('[data-field=noErrors]');
-    await page.reload(); // resume mid-job
+    await page.reload(); // lands on the home screen with the draft listed
+    const draftRow = await page.textContent('.job');
+    await page.click('.job'); // resume mid-job
     const resumed = await page.textContent('h1');
     await page.click('#nextBtn'); // gui
     await page.check('[data-tick="gui:0"]');
@@ -50,7 +54,13 @@ const [base, out] = process.argv.slice(2);
     const note = ['feUpdate', 'feResolution', 'assetRevision'].map(async (id) => page.textContent('#note-' + id));
     const notes = (await Promise.all(note)).join('\n---\n');
     await page.screenshot({ path: `${out}/${name}-5-summary.png`, fullPage: true });
-    console.log(name, '| first step count:', count, '| resumed at:', resumed);
+    await page.click('#saveAnother');
+    const fresh = [await page.textContent('h1'), await page.inputValue('#v-sys')];
+    await page.click('#homeBtn'); // the blank new job is not kept
+    const rows = await page.$$eval('.job', (els) => els.map((e) => e.textContent));
+    await page.screenshot({ path: `${out}/${name}-7-home.png`, fullPage: true });
+    console.log(name, '| first step count:', count, '| draft row:', draftRow, '| resumed at:', resumed);
+    console.log(name, '| after save and add another:', fresh.join(' / '), '| home rows:', rows);
     console.log(notes);
     await page.close();
   }

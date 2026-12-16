@@ -16,7 +16,7 @@
 <header class="top">
   <div class="top-row">
     <span class="brand">Clarity II upgrade</span>
-    <span id="stepCount" class="muted"></span>
+    <span class="top-right"><span id="stepCount" class="muted"></span><button type="button" id="homeBtn" class="link-btn">My jobs</button></span>
   </div>
   <div class="bar" aria-hidden="true"><div id="barFill"></div></div>
 </header>
@@ -39,19 +39,9 @@
   <div class="viewer-body"><img id="viewerImg" alt=""></div>
 </div>
 
-<div id="dialog" class="dialog-back" hidden>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
-    <h2 id="dialogTitle">Start a new upgrade?</h2>
-    <p>This clears every value and tick on this device.</p>
-    <div class="row-end">
-      <button type="button" id="dialogCancel" class="btn">Cancel</button>
-      <button type="button" id="dialogOk" class="btn danger">Clear and start</button>
-    </div>
-  </div>
-</div>
-
 <script src="data.js"></script>
 <script src="logic.js"></script>
+<script src="jobs.js"></script>
 <script src="ocr.js"></script>
 <script src="app.js"></script>
 </body>

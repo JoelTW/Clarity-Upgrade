@@ -1,7 +1,7 @@
 // Offline support: the app shell is cached on install; everything else
 // (photo reader files, step photos) is cached the first time it is fetched.
-const VERSION = 'clarity2-v1';
-const SHELL = ['./', 'index.html', 'styles.css', 'data.js', 'logic.js', 'ocr.js', 'app.js',
+const VERSION = 'clarity2-v2';
+const SHELL = ['./', 'index.html', 'styles.css', 'data.js', 'logic.js', 'jobs.js', 'ocr.js', 'app.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'img/placeholder.svg'];
 
 self.addEventListener('install', (e) => {

@@ -18,16 +18,61 @@
     return { step: 'versions', versions: {}, after: {}, lamps: {}, noErrors: null, uses134A: null, bootOk: null, customer: '',
       checks: {}, comments: {}, ticks: {}, fromPhoto: [] };
   }
-  function load() {
+  // ---------- saved jobs ----------
+  const J = window.ClarityJobs;
+  const JOBS_KEY = 'clarity2.jobs.v1';
+  function readJobs() {
+    let raw = null;
+    try { raw = localStorage.getItem(JOBS_KEY); } catch (e) { /* storage unavailable */ }
+    let list = J.parseJobs(raw);
+    // Carry over the single job saved by the first version of the app.
     try {
-      const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && typeof s === 'object') return Object.assign(fresh(), s);
-    } catch (e) { /* storage unavailable: start fresh */ }
-    return fresh();
+      const old = JSON.parse(localStorage.getItem(KEY));
+      if (old && typeof old === 'object') {
+        const st = Object.assign(fresh(), old);
+        if (!J.isBlank(st, fresh())) list = list.concat([{ id: newId(), startedAt: Date.now(), updatedAt: Date.now(), done: false, state: st }]);
+        localStorage.removeItem(KEY);
+      }
+    } catch (e) { /* ignore */ }
+    return J.pruneJobs(list, Date.now()).filter((j) => !J.isBlank(Object.assign(fresh(), j.state), fresh()));
   }
-  let state = load();
+  function writeJobs() { try { localStorage.setItem(JOBS_KEY, JSON.stringify(jobs)); } catch (e) { /* ignore */ } }
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  let jobs = readJobs();
+  writeJobs();
+  let job = null; // the open job record, or null on the home screen
+  let state = fresh();
   let ocrOk = null; // null = still checking, true/false once known
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
+  function save() {
+    if (!job) return;
+    job = Object.assign({}, job, { updatedAt: Date.now(), state });
+    jobs = J.upsertJob(jobs, job);
+    writeJobs();
+  }
+  function openJob(rec) {
+    job = rec;
+    state = Object.assign(fresh(), rec.state);
+    render();
+    window.scrollTo(0, 0);
+  }
+  function startJob() {
+    const now = Date.now();
+    openJob({ id: newId(), startedAt: now, updatedAt: now, done: false, state: fresh() });
+  }
+  function goHome() {
+    if (job && J.isBlank(state, fresh())) jobs = jobs.filter((j) => j.id !== job.id);
+    writeJobs();
+    job = null;
+    render();
+    window.scrollTo(0, 0);
+  }
+  function finishJob(then) {
+    state.step = 'summary';
+    job = Object.assign({}, job, { done: true });
+    save();
+    if (then === 'another') startJob(); else goHome();
+  }
 
   const steps = () => L.visibleSteps(CONFIG, state);
   function current() {
@@ -58,7 +103,7 @@
   function versionsBody() {
     const status = L.checkVersions(state.versions, CONFIG.components);
     return '<section class="card"><h2>VERSIONS</h2>' +
-      '<label class="btn outline small row" style="justify-content:center" for="scanFile" id="scanLabel"' + (ocrOk === false ? ' hidden' : '') + '>' + ICON.cam + 'Scan the version or lamp count screen</label>' +
+      '<label class="btn outline small row" style="justify-content:center" for="scanFile" id="scanLabel"' + (ocrOk === false ? ' hidden' : '') + '>' + ICON.cam + 'Scan a photo of the screen</label>' +
       '<input type="file" id="scanFile" accept="image/*" capture="environment" hidden>' +
       '<span class="status" id="scanStatus" role="status"></span>' +
       CONFIG.components.map((c) => versionRow(c, state.versions[c.id], 'v-', status[c.id])).join('') +
@@ -154,7 +199,8 @@
       '<details class="card"><summary class="q">Customer questions</summary><dl class="faq">' +
       (CONFIG.customerQuestions || []).map((x) => '<dt>' + esc(x.q) + '</dt><dd>' + esc(x.a) + '</dd>').join('') +
       '</dl></details>' +
-      '<div class="row-end"><button type="button" class="btn outline" id="newJob">Start a new upgrade</button></div>';
+      '<div class="row-end"><button type="button" class="btn outline" id="saveHome">Save and go to my jobs</button>' +
+      '<button type="button" class="btn primary" id="saveAnother">Save and add another</button></div>';
   }
 
   function cardsHtml(cards) {
@@ -170,8 +216,37 @@
       '</section>').join('');
   }
 
+  // ---------- home ----------
+  function jobStatus(rec) {
+    if (rec.done) return '<span class="job-status done">Done</span>';
+    const st = Object.assign(fresh(), rec.state);
+    const list = L.visibleSteps(CONFIG, st);
+    const i = Math.max(0, list.findIndex((x) => x.id === st.step));
+    return '<span class="job-status">Draft · step ' + (i + 1) + ' of ' + list.length + '</span>';
+  }
+  function jobDetail(rec) {
+    const v = rec.state.versions || {};
+    return CONFIG.components.filter((c) => v[c.id]).map((c) => c.short + ' ' + v[c.id]).join(' · ');
+  }
+  function renderHome() {
+    document.body.classList.add('home');
+    $('stepCount').textContent = '';
+    $('navList').innerHTML = '';
+    const list = J.sortJobs(jobs);
+    $('main').innerHTML = '<div><h1>My upgrades</h1><p class="intro">Drafts save as you go. Jobs are kept on this device for ' + J.MAX_AGE_DAYS + ' days.</p></div>' +
+      '<button type="button" class="btn primary" id="startJob">Start a new upgrade</button>' +
+      (list.length
+        ? '<section><h2>RECENT</h2><ul class="jobs">' + list.map((r) =>
+            '<li><button type="button" class="job" data-open="' + esc(r.id) + '"><span><span class="job-title">' + esc(J.jobTitle(r)) + '</span>' +
+            (jobDetail(r) ? '<br><span class="muted">' + esc(jobDetail(r)) + '</span>' : '') + '</span>' + jobStatus(r) + '</button></li>').join('') +
+          '</ul></section>'
+        : '<p class="muted">No saved upgrades yet.</p>');
+  }
+
   // ---------- render ----------
   function render(focusId) {
+    if (!job) { renderHome(); return; }
+    document.body.classList.remove('home');
     const { list, i, step } = current();
     $('stepCount').textContent = 'Step ' + (i + 1) + ' of ' + list.length;
     $('barFill').style.width = Math.round(((i + 1) / list.length) * 100) + '%';
@@ -360,9 +435,15 @@
       openViewer(b.dataset.view, b.dataset.cap || 'Step photo');
     } else if (b.dataset.copy) {
       copyNote(b.dataset.copy, b);
-    } else if (b.id === 'newJob') {
-      $('dialog').hidden = false;
-      $('dialogCancel').focus();
+    } else if (b.id === 'startJob') {
+      startJob();
+    } else if (b.dataset.open) {
+      const rec = jobs.find((j) => j.id === b.dataset.open);
+      if (rec) openJob(rec);
+    } else if (b.id === 'saveAnother') {
+      finishJob('another');
+    } else if (b.id === 'saveHome') {
+      finishJob('home');
     }
   });
 
@@ -370,18 +451,10 @@
   $('nextBtn').addEventListener('click', () => go(1));
   $('viewerClose').addEventListener('click', closeViewer);
   $('viewer').addEventListener('click', (e) => { if (e.target === $('viewer') || e.target.classList.contains('viewer-body')) closeViewer(); });
-  $('dialogCancel').addEventListener('click', () => { $('dialog').hidden = true; });
-  $('dialogOk').addEventListener('click', () => {
-    state = fresh();
-    save();
-    $('dialog').hidden = true;
-    render();
-    window.scrollTo(0, 0);
-  });
+  $('homeBtn').addEventListener('click', goHome);
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!$('viewer').hidden) closeViewer();
-    else if (!$('dialog').hidden) $('dialog').hidden = true;
   });
 
   render();
@@ -390,6 +463,6 @@
     try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* not allowed here */ }
   }
   if (window.ClarityOCR) {
-    window.ClarityOCR.available().then((ok) => { ocrOk = ok; if (!ok && current().step.capture === 'versions') render(); });
+    window.ClarityOCR.available().then((ok) => { ocrOk = ok; if (!ok && job && current().step.capture === 'versions') render(); });
   } else ocrOk = false;
 }

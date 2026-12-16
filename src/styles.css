@@ -88,6 +88,14 @@ summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
 .dialog-back{position:fixed;inset:0;background:rgba(15,20,25,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:11}
 .dialog{background:var(--panel);border-radius:12px;padding:20px;max-width:380px;display:flex;flex-direction:column;gap:12px}
 .dialog h2{font-size:18px;color:var(--ink);letter-spacing:0}
+.top-right{display:flex;align-items:center;gap:14px}
+.link-btn{background:none;border:0;color:var(--accent);font-weight:600;font-size:15px;min-height:44px;padding:0 4px;cursor:pointer}
+body.home .steps-nav,body.home .bottom,body.home .bar,body.home #homeBtn{display:none}
+.jobs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.job{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;color:inherit;font:inherit}
+.job-title{font-weight:600}
+.job-status{font-size:14px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--chip);white-space:nowrap}
+.job-status.done{background:var(--ok-bg);color:var(--ok)}
 @media(min-width:900px){
   .steps-nav{display:block;flex:0 0 240px}
   .steps-nav ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;position:sticky;top:16px}

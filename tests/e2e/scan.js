@@ -9,6 +9,7 @@ const { chromium } = require(require('child_process').execSync('npm root -g').to
   await page.goto(process.argv[2] + '/index.html');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  await page.click('#startJob');
   await page.fill('#v-sys', '1.07'); // typed by the tech: must be kept
   await page.setInputFiles('#scanFile', path.join(__dirname, '../fixtures/version-screen.png'));
   await page.waitForFunction(() => /Found|No versions|Could not|not available/.test(document.getElementById('scanStatus').textContent), null, { timeout: 120000 });
