@@ -116,23 +116,6 @@
     return out;
   }
 
-  // Yellow counts on the Service screen, top to bottom: User Shot, Lamp, System
-  // (1064), the same for 755, then Treatment History. words: [{ text, conf }]
-  // from the digits-only pass. Lamp counts are the 2nd and 5th. Position is
-  // only trusted when exactly 7 counts were seen, at most one of them
-  // misformatted, and both lamp counts well formed; otherwise nothing.
-  const COUNT_FORMAT = /^\d{1,3}(,\d{3})+$/;
-  function lampCountsFromWords(words) {
-    const counts = words.filter((w) => w.text.includes(','));
-    const none = { values: {}, conf: {} };
-    if (counts.length !== 7) return none;
-    if (counts.filter((w) => !COUNT_FORMAT.test(w.text)).length > 1) return none;
-    const a = counts[1], b = counts[4];
-    if (!COUNT_FORMAT.test(a.text) || !COUNT_FORMAT.test(b.text)) return none;
-    return { values: { l1064: a.text.replace(/,/g, ''), l755: b.text.replace(/,/g, '') },
-      conf: { l1064: Math.round(a.conf), l755: Math.round(b.conf) } };
-  }
-
   // combineReadings with scores: the agreed value keeps its best score.
   function combineScored(readings) {
     const found = combineReadings(readings.map((r) => r.found));
@@ -311,7 +294,7 @@
   }
 
   const api = {
-    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, combineScored, extractVersionsScored, allFound, lampCountsFromWords, mergeOcr,
+    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, combineScored, extractVersionsScored, allFound, mergeOcr,
     conditions, visibleSteps, lampFlags, toCount,
     buildValues, renderLines, summaryCards, missingLabel, lineFlags,
   };

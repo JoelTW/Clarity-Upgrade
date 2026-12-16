@@ -16,7 +16,7 @@
 
   function fresh() {
     return { step: 'versions', versions: {}, after: {}, lamps: {}, noErrors: null, uses134A: null, bootOk: null, customer: '',
-      checks: {}, comments: {}, ticks: {}, fromPhoto: [] };
+      checks: {}, comments: {}, ticks: {}, fromPhoto: [], photoConf: {} };
   }
   // ---------- saved jobs ----------
   const J = window.ClarityJobs;
@@ -101,12 +101,21 @@
     return '';
   }
 
+  // Every value read from a photo asks for a check; a low reader score asks louder.
+  const LOW_CONFIDENCE = 80;
+  function photoTag(id) {
+    const c = state.photoConf[id];
+    return c != null && c < LOW_CONFIDENCE
+      ? '<span class="tag low" id="tag-' + id + '">Low confidence, check carefully</span>'
+      : '<span class="tag" id="tag-' + id + '">From photo, check</span>';
+  }
+
   function versionRow(c, value, prefix, status) {
     const id = prefix + c.id;
     const photo = prefix === 'v-' && state.fromPhoto.includes(c.id);
     return '<div class="row">' +
       '<div class="vlabel"><label for="' + id + '">' + esc(c.label) + '</label>' +
-      '<span class="muted">min ' + esc(c.min) + (photo ? ' · <span class="tag" id="tag-' + c.id + '">From photo, check</span>' : '') + '</span></div>' +
+      '<span class="muted">min ' + esc(c.min) + (photo ? ' · ' + photoTag(c.id) : '') + '</span></div>' +
       '<input type="text" inputmode="decimal" autocomplete="off" class="vinput" id="' + id + '" data-field="' + prefix + c.id + '" value="' + esc(value) + '">' +
       '<div class="badge-slot" id="b-' + id + '">' + badgeHtml(status) + '</div></div>';
   }
@@ -119,11 +128,12 @@
       '<label class="link-btn pick" for="pickFile" id="pickLabel"' + (ocrOk === false ? ' hidden' : '') + '>Or choose a photo you already took</label>' +
       '<input type="file" id="pickFile" accept="image/*" hidden>' +
       '<span class="status" id="scanStatus" role="status"></span>' +
+      viewPhotoBtn('View photo') +
       CONFIG.components.map((c) => versionRow(c, state.versions[c.id], 'v-', status[c.id])).join('') +
       '</section>' +
-      '<section class="card"><h2>LAMP COUNTS</h2><div class="grid2">' +
-      '<div><label for="l1064">1064nm</label>' + (state.fromPhoto.includes('l1064') ? '<span class="tag" id="tag-l1064">From photo, check</span>' : '') + '<input type="text" inputmode="numeric" id="l1064" data-field="lamp-l1064" value="' + esc(state.lamps.l1064) + '"></div>' +
-      '<div><label for="l755">755nm</label>' + (state.fromPhoto.includes('l755') ? '<span class="tag" id="tag-l755">From photo, check</span>' : '') + '<input type="text" inputmode="numeric" id="l755" data-field="lamp-l755" value="' + esc(state.lamps.l755) + '"></div>' +
+      '<section class="card"><h2>LAMP COUNTS</h2>' + viewPhotoBtn('View photo to read the counts') + '<div class="grid2">' +
+      '<div><label for="l1064">1064nm</label>' + (state.fromPhoto.includes('l1064') ? photoTag('l1064') : '') + '<input type="text" inputmode="numeric" id="l1064" data-field="lamp-l1064" value="' + esc(state.lamps.l1064) + '"></div>' +
+      '<div><label for="l755">755nm</label>' + (state.fromPhoto.includes('l755') ? photoTag('l755') : '') + '<input type="text" inputmode="numeric" id="l755" data-field="lamp-l755" value="' + esc(state.lamps.l755) + '"></div>' +
       '</div></section><div id="callout"></div>';
   }
 
@@ -325,9 +335,10 @@
   }
 
   // ---------- photo ----------
-  function applyFound(found, lampsFound) {
+  function applyFound(found, lampsFound, conf) {
     const r = L.mergeOcr(state.versions, found, state.fromPhoto);
     state.versions = r.values;
+    for (const id of r.filledIds) state.photoConf[id] = conf[id];
     const lr = L.mergeOcr(state.lamps, lampsFound, state.fromPhoto);
     state.lamps = lr.values;
     state.fromPhoto = Array.from(new Set(state.fromPhoto.concat(r.filledIds, lr.filledIds)));
@@ -343,6 +354,17 @@
       ? 'No versions or lamp counts found. Type them in, or try a sharper photo.'
       : 'Found ' + parts.join(' and ') + '.' + (kept ? ' Kept ' + kept + ' you had typed.' : '') + ' Check each one.');
   }
+  // The last scanned photo per job, for "View photo". Kept in memory only:
+  // photos are several MB and are not saved with the job.
+  const photos = {};
+  function setPhoto(jobId, file) {
+    if (photos[jobId]) URL.revokeObjectURL(photos[jobId]);
+    photos[jobId] = URL.createObjectURL(file);
+    document.querySelectorAll('[data-viewphoto]').forEach((b) => { b.hidden = false; });
+  }
+  function viewPhotoBtn(label) {
+    return '<button type="button" class="btn outline small row" data-viewphoto="1"' + (photos[job.id] ? '' : ' hidden') + '>' + ICON.img + esc(label) + '</button>';
+  }
   function setScanStatus(msg) { if ($('scanStatus')) $('scanStatus').textContent = msg; }
 
   async function onScan(file) {
@@ -351,6 +373,7 @@
     // has moved on by the time reading finishes, the result is dropped.
     const startedIn = job && job.id;
     const here = () => job && job.id === startedIn;
+    setPhoto(startedIn, file);
     // The reader's result depends on the photo's size (a line it misses at one
     // size it reads at another): read at 1600 px first, and only if a version
     // is missing try other sizes and combine.
@@ -361,18 +384,19 @@
         const pass = k ? ' (another try, ' + (k + 1) + ' of ' + SCAN_SIZES.length + ')' : '';
         setScanStatus('Reading photo…' + pass);
         const img = await shrinkImage(file, SCAN_SIZES[k]);
-        const text = await window.ClarityOCR.readImageText(img, (msg) => { if (here()) setScanStatus(msg + (/Reading/.test(msg) ? pass : '')); });
-        readings.push(L.extractVersions(text, CONFIG.components));
-        lampReadings.push(L.extractLampCounts(text));
+        const read = await window.ClarityOCR.readImage(img, (msg) => { if (here()) setScanStatus(msg + (/Reading/.test(msg) ? pass : '')); });
+        readings.push(L.extractVersionsScored(read.lines, CONFIG.components));
+        lampReadings.push(L.extractLampCounts(read.text));
         // Most photos give every version on the first pass; stop there.
-        if (L.allFound(L.combineReadings(readings), CONFIG.components)) break;
+        if (L.allFound(L.combineScored(readings).found, CONFIG.components)) break;
       }
     } catch (e) {
       if (here()) setScanStatus('Could not read the photo. Type the versions in.');
       return;
     }
     if (!here()) return;
-    applyFound(L.combineReadings(readings), L.combineReadings(lampReadings));
+    const versions = L.combineScored(readings);
+    applyFound(versions.found, L.combineReadings(lampReadings), versions.conf);
   }
   const SCAN_SIZES = [1600, 2000, 1200];
 
@@ -413,6 +437,7 @@
   let lastFocus = null;
   function openViewer(src, caption) {
     lastFocus = document.activeElement;
+    $('viewerBody').classList.remove('zoomed');
     $('viewerImg').src = src;
     $('viewerImg').alt = caption;
     $('viewerTitle').textContent = caption;
@@ -483,6 +508,8 @@
       state.checks[k] = state.checks[k] === b.dataset.value ? null : b.dataset.value;
       save(); render(b.id);
       if (state.checks[k] === 'fail' && $('cm-' + k)) $('cm-' + k).focus();
+    } else if (b.dataset.viewphoto && photos[job.id]) {
+      openViewer(photos[job.id], 'Your photo of the Service screen');
     } else if (b.dataset.view) {
       openViewer(b.dataset.view, b.dataset.cap || 'Step photo');
     } else if (b.dataset.copy) {
@@ -502,6 +529,16 @@
   $('backBtn').addEventListener('click', () => go(-1));
   $('nextBtn').addEventListener('click', () => go(1));
   $('viewerClose').addEventListener('click', closeViewer);
+  // Tap to zoom to 3x where the tap was, so small screen text can be read.
+  $('viewerImg').addEventListener('click', (e) => {
+    const body = $('viewerBody'), img = e.currentTarget;
+    const fx = e.offsetX / img.clientWidth, fy = e.offsetY / img.clientHeight;
+    body.classList.toggle('zoomed');
+    if (body.classList.contains('zoomed')) {
+      body.scrollLeft = fx * img.clientWidth - body.clientWidth / 2;
+      body.scrollTop = fy * img.clientHeight - body.clientHeight / 2;
+    }
+  });
   $('viewer').addEventListener('click', (e) => { if (e.target === $('viewer') || e.target.classList.contains('viewer-body')) closeViewer(); });
   $('homeBtn').addEventListener('click', goHome);
   document.addEventListener('keydown', (e) => {
