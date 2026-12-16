@@ -39,5 +39,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: src
+      # The artifact sometimes isn't listed yet right after upload, which fails
+      # the deploy with "No artifacts named github-pages"; give it a moment.
+      - run: sleep 15
       - id: deployment
         uses: actions/deploy-pages@v4
