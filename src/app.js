@@ -11,6 +11,7 @@
     cam: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
     ok: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
     up: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    trash: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg>',
     copy: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   };
 
@@ -263,6 +264,26 @@
     const v = rec.state.versions || {};
     return CONFIG.components.filter((c) => v[c.id]).map((c) => c.short + ' ' + v[c.id]).join(' · ');
   }
+  // Delete with a short Undo instead of an "are you sure?" dialog.
+  let undoRec = null, undoTimer = null;
+  function deleteJob(id) {
+    const rec = jobs.find((j) => j.id === id);
+    if (!rec) return;
+    dropJob(id);
+    undoRec = rec;
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { undoRec = null; if (!job) render(); }, 8000);
+    render();
+    if ($('undoDelete')) $('undoDelete').focus();
+  }
+  function undoDelete() {
+    if (!undoRec) return;
+    writeJob(undoRec);
+    undoRec = null;
+    clearTimeout(undoTimer);
+    render();
+  }
+
   function renderHome() {
     document.body.classList.add('home');
     $('stepCount').textContent = '';
@@ -273,10 +294,12 @@
       '<button type="button" class="btn primary" id="startJob">Start a new upgrade</button>' +
       (list.length
         ? '<section><h2>RECENT</h2><ul class="jobs">' + list.map((r) =>
-            '<li><button type="button" class="job" data-open="' + esc(r.id) + '"><span><span class="job-title">' + esc(J.jobTitle(r)) + '</span>' +
-            (jobDetail(r) ? '<br><span class="muted">' + esc(jobDetail(r)) + '</span>' : '') + '</span>' + jobStatus(r) + '</button></li>').join('') +
+            '<li class="job-row"><button type="button" class="job" data-open="' + esc(r.id) + '"><span><span class="job-title">' + esc(J.jobTitle(r)) + '</span>' +
+            (jobDetail(r) ? '<br><span class="muted">' + esc(jobDetail(r)) + '</span>' : '') + '</span>' + jobStatus(r) + '</button>' +
+            '<button type="button" class="job-del" data-delete="' + esc(r.id) + '" aria-label="Delete the job from ' + esc(J.jobTitle(r)) + '">' + ICON.trash + '</button></li>').join('') +
           '</ul></section>'
-        : '<p class="muted">No saved upgrades yet.</p>');
+        : '<p class="muted">No saved upgrades yet.</p>') +
+      (undoRec ? '<div class="undo" role="status"><span>Job deleted.</span><button type="button" class="link-btn" id="undoDelete">Undo</button></div>' : '');
   }
 
   // ---------- render ----------
@@ -539,6 +562,10 @@
       openViewer(b.dataset.view, b.dataset.cap || 'Step photo');
     } else if (b.dataset.copy) {
       copyNote(b.dataset.copy, b);
+    } else if (b.dataset.delete) {
+      deleteJob(b.dataset.delete);
+    } else if (b.id === 'undoDelete') {
+      undoDelete();
     } else if (b.id === 'startJob') {
       startJob();
     } else if (b.dataset.open) {

@@ -103,6 +103,11 @@ summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
 body.home .steps-nav,body.home .bottom,body.home .bar,body.home #homeBtn{display:none}
 .jobs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .job{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;color:inherit;font:inherit}
+.job-row{display:flex;gap:8px;align-items:stretch}
+.job-row .job{flex:1}
+.job-del{flex:0 0 48px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--bad);cursor:pointer}
+.undo{position:sticky;bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--ink);color:var(--panel);border-radius:12px;padding:6px 8px 6px 16px}
+.undo .link-btn{color:var(--panel);text-decoration:underline}
 .job-title{font-weight:600}
 .job-status{font-size:14px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--chip);white-space:nowrap}
 .job-status.done{background:var(--ok-bg);color:var(--ok)}
