@@ -21,7 +21,7 @@ test('three cards in Salesforce field order', () => {
 });
 
 test('software asset revision uses the final versions', () => {
-  assert.equal(card(job(), 'assetRevision').text, 'GUI 1.13 SYS 1.08 MFC 1.04 HP 1.05');
+  assert.equal(card(job(), 'assetRevision').text, 'GUI 1.13\nSYS 1.08\nMFC 1.04\nHP 1.05');
 });
 
 const asFound = (versions, over = {}) => card(job({ versions, ...over }), 'feUpdate').text;
@@ -61,38 +61,84 @@ test('FE update waits for the boot answer', () => {
   assert.deepEqual(card(job({ bootOk: null }), 'feUpdate').missing, ['as_found']);
 });
 
-test('resolution with 134A includes the switch-back line and renumbers', () => {
-  const t = card(job(), 'feResolution').text;
-  assert.match(t, /^1\. Verified customer ICD Canisters\. Customer currently using 134A ICD\./m);
-  assert.match(t, /^3\. Verified System FW - SYS 1\.08, MFC 1\.04, HP 1\.05$/m);
-  assert.match(t, /^9\. Spoke with Dana Smith and provided them with PRD Document/m);
-  assert.match(t, /^11\. Following the software upgrade, the ICD setting displayed 1234ze\./m);
-  assert.match(t, /^12\. 755 Lamp Count: 412,000 1064 Lamp Count: 923,872$/m);
+// Joel's sectioned FE Resolution format (2026-12-16).
+test('resolution: full sectioned note for a 134A customer with GUI and firmware upgraded', () => {
+  assert.equal(card(job({ lamps: { l1064: '304028', l755: '474362' } }), 'feResolution').text, [
+    'Initial System Verification',
+    '',
+    '• Verified customer ICD canisters. Customer is currently using red-cap 134A canisters.',
+    '• Applied 1234EZ label to the system.',
+    '• Upgraded system firmware to:',
+    '   ◦ SYS: 1.08',
+    '   ◦ MFC: 1.04',
+    '   ◦ HP: 1.05',
+    '',
+    'Software Upgrade & Configuration',
+    '',
+    '• Upgraded GUI to version 1.13 and added the required SIG file.',
+    '• Configured the new 6-digit service password and communicated it to the customer.',
+    '• Copied the following files to the Run folder:',
+    '   ◦ ML16_PulseWidthSetup755.csv',
+    '   ◦ ML16_PulseWidthSetup1064.csv',
+    '• Updated internal settings:',
+    '   ◦ Enabled Lamp Count Exceeded message.',
+    '   ◦ Enabled High Fluence message.',
+    '   ◦ Disabled Change Password message.',
+    '',
+    'Operational Verification',
+    '',
+    '• Performed ICD operational verification.',
+    '• Verified High Fluence messages for both Alexandrite (755 nm) and Nd:YAG (1064 nm).',
+    '• Performed energy operational verification.',
+    '',
+    'ICD Configuration & Customer Communication',
+    '',
+    '• Following the software upgrade, the ICD setting displayed 1234EZ.',
+    "• Restored the ICD setting to 134A to match the customer's existing red-cap canisters.",
+    '• Verified the ICD Amount setting was set to 360 g.',
+    '• Confirmed all ICD settings were restored to their original configuration.',
+    '• Spoke with Dana Smith and provided the PRD document outlining the procedure for changing the ICD configuration from 134A to 1234EZ through the system interface.',
+    '',
+    'Recorded Lamp Counts',
+    '',
+    '• 755 nm: 474,362',
+    '• 1064 nm: 304,028',
+  ].join('\n'));
 });
 
-test('resolution with 1234EZ drops the 134A line and numbers the lamp line 11', () => {
+test('resolution: firmware already current says verified existing versions', () => {
+  const t = card(job({ versions: { sys: '1.08', mfc: '1.04', hp: '1.05', gui: '1.11' } }), 'feResolution').text;
+  assert.match(t, /^\u2022 Verified existing system firmware versions:$/m);
+  assert.doesNotMatch(t, /Upgraded system firmware/);
+});
+
+test('resolution: a 1234EZ customer has no restore lines', () => {
   const t = card(job({ uses134A: false }), 'feResolution').text;
-  assert.match(t, /Customer currently using 1234EZ ICD\./);
-  assert.doesNotMatch(t, /Following the software upgrade/);
-  assert.match(t, /^11\. 755 Lamp Count:/m);
+  assert.match(t, /Customer is currently using 1234EZ canisters\./);
+  assert.doesNotMatch(t, /Restored the ICD setting|displayed 1234EZ|360 g/);
+  assert.match(t, /^\u2022 Confirmed all ICD settings were restored to their original configuration\.$/m);
+});
+
+test('resolution: the canister question unanswered blocks the note', () => {
+  assert.deepEqual(card(job({ uses134A: null }), 'feResolution').missing, ['canister_desc']);
 });
 
 test('lamp over 900K adds the tech support line for that lamp only', () => {
   const t = card(job(), 'feResolution').text;
-  assert.match(t, /Found lamp counts are over 900K pulses on \(1064\) actual count 923,872\. Advised Dana Smith that I have contacted Technical Support about scheduling a lamp change\./);
+  assert.match(t, /^\u2022 Found lamp counts over 900K pulses on \(1064\), actual count 923,872\. Advised Dana Smith that Technical Support has been contacted to schedule a lamp change\.$/m);
   assert.doesNotMatch(card(job({ lamps: { l1064: '899999', l755: '1000' } }), 'feResolution').text, /over 900K/);
 });
 
 test('both lamps over 900K are both named', () => {
   const t = card(job({ lamps: { l1064: '923872', l755: '901000' } }), 'feResolution').text;
-  assert.match(t, /over 900K pulses on \(755 and 1064\) actual count 901,000 and 923,872\./);
+  assert.match(t, /over 900K pulses on \(755 and 1064\), actual count 901,000 and 923,872\./);
 });
 
 test('a failed check is noted on its line', () => {
   const t = card(job({ checks: { icd: 'fail', fluence1064: 'pass', fluence755: 'pass', verify1064: 'pass', verify755: 'fail' },
     comments: { icd: 'Stayed at 5/5/5', verify755: 'Error at 300/22' } }), 'feResolution').text;
-  assert.match(t, /^7\. Performed operational verification of ICD, and high fluence message for Alex and Yag\. Issue found: ICD: Stayed at 5\/5\/5\.$/m);
-  assert.match(t, /^8\. Performed energy operational verification\. Issue found: 755nm: Error at 300\/22\.$/m);
+  assert.match(t, /^\u2022 Performed ICD operational verification\. Issue found: ICD: Stayed at 5\/5\/5\.$/m);
+  assert.match(t, /^\u2022 Performed energy operational verification\. Issue found: 755nm: Error at 300\/22\.$/m);
 });
 
 test('a Fail without a comment blocks the resolution', () => {
@@ -124,7 +170,7 @@ test('renderLines skips lines whose condition is off and numbers the rest', () =
 
 test('GUI already current says verified, not upgraded', () => {
   const t = card(job({ versions: { sys: '1.08', mfc: '1.04', hp: '1.05', gui: '1.13' } }), 'feResolution').text;
-  assert.match(t, /^4\. Verified GUI at 1\.13 and added sig file\. Set the new 6-digit service password and informed customer of it\./m);
+  assert.match(t, /^\u2022 Verified GUI at version 1\.13 and added the required SIG file\.$/m);
   assert.doesNotMatch(t, /Upgraded GUI/);
 });
 

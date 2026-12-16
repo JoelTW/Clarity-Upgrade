@@ -233,6 +233,7 @@
     else if (state.bootOk === false && clean(comments.boot)) values.as_found = 'System shows an error at boot: ' + clean(comments.boot).replace(/\.$/, '') + '.';
     if (state.uses134A === true) values.canister = '134A';
     if (state.uses134A === false) values.canister = '1234EZ';
+    if (values.canister) values.canister_desc = state.uses134A ? 'red-cap 134A canisters' : '1234EZ canisters';
     if (clean(state.customer)) values.customer = clean(state.customer);
     values.ops_note = issueNote([['icd', 'ICD'], ['fluence1064', 'Yag high fluence'], ['fluence755', 'Alex high fluence']], checks, comments);
     values.energy_note = issueNote([['verify1064', '1064nm'], ['verify755', '755nm']], checks, comments);
@@ -257,7 +258,7 @@
   // Flags that template lines can depend on (`when`).
   function lineFlags(state, config) {
     const cond = conditions(config, state);
-    return { ...cond, guiCurrent: !cond.guiLow, lampOver: lampFlags(state.lamps || {}, config.lampThresholds).length > 0 };
+    return { ...cond, guiCurrent: !cond.guiLow, fwCurrent: !cond.fwLow, lampOver: lampFlags(state.lamps || {}, config.lampThresholds).length > 0 };
   }
 
   // '{{key}}' -> value; unknown keys stay as written and are listed in order.
@@ -294,6 +295,7 @@
     hp_found: 'ML16 Handpiece FW version (Version check step)',
     as_found: 'Did the system turn on with no errors? (a No needs a comment)',
     canister: 'Answer: is the customer still using 134A?',
+    canister_desc: 'Answer: is the customer still using 134A?',
     customer: 'Customer contact name',
     ops_note: 'ICD and high fluence checks: Pass, or Fail with a comment',
     energy_note: 'User verifications: Pass, or Fail with a comment',
