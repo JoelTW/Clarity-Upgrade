@@ -116,3 +116,23 @@ test('allFound says a scan can stop once every version is read', () => {
   assert.equal(allFound({ gui: '1.06', sys: '1.05', mfc: '1.02', hp: '1.03' }, C.components), true);
   assert.equal(allFound({ gui: '1.06', sys: '1.05', mfc: '1.02' }, C.components), false);
 });
+
+const { extractVersionsScored, combineScored } = require('../src/logic.js');
+test('extractVersionsScored gives each version the confidence of the line it came from', () => {
+  const lines = [{ text: 'MLI6 GUI SW Ver 1.06 Debug off', conf: 88 }, { text: 'MLi6 MF.C. FW Ver 1.02 Check', conf: 41 }];
+  assert.deepEqual(extractVersionsScored(lines, C.components), { found: { gui: '1.06', mfc: '1.02' }, conf: { gui: 88, mfc: 41 } });
+});
+
+test('combineScored keeps the majority value with the best score among readings that agree', () => {
+  const out = combineScored([
+    { found: { gui: '1.06', sys: '1.05' }, conf: { gui: 50, sys: 90 } },
+    { found: { gui: '1.06', sys: '1.08' }, conf: { gui: 80, sys: 95 } },
+  ]);
+  assert.deepEqual(out, { found: { gui: '1.06' }, conf: { gui: 80 } });
+});
+
+test('extractVersionsScored uses the score of the version word itself when words are given', () => {
+  const lines = [{ text: 'ML16 System FW Ver 1.06 Check | Device', conf: 48, words: [
+    { text: 'ML16', conf: 90 }, { text: 'System', conf: 91 }, { text: 'FW', conf: 88 }, { text: 'Ver', conf: 92 }, { text: '1.06', conf: 96 }, { text: 'Check', conf: 20 }] }];
+  assert.deepEqual(extractVersionsScored(lines, C.components), { found: { sys: '1.06' }, conf: { sys: 96 } });
+});

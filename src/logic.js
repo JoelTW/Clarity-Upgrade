@@ -46,25 +46,41 @@
     return tok.replace(/[lI]/g, '1').replace(/O/g, '0').replace(/,/g, '.');
   }
 
+  // One OCR line -> [componentId, version] or null.
+  function versionFromLine(line, components) {
+    // "M.F.C." and "MF.C." -> "mfc"; a pattern also catches misreads like "MECC".
+    const lower = line.toLowerCase().replace(/\./g, '');
+    let best = null, bestScore = 0;
+    for (const c of components) {
+      let score = c.match.filter((k) => lower.includes(k.toLowerCase())).length;
+      if (score < c.match.length && c.pattern && c.pattern.test(lower)) score = c.match.length;
+      if (score === c.match.length && score > bestScore) { best = c; bestScore = score; }
+    }
+    if (!best || NOT_A_VERSION_LINE.test(line)) return null;
+    const m = line.match(VERSION_TOKEN);
+    if (!m) return null;
+    const tok = repairToken(m[1]);
+    return parseVersion(tok) ? [best.id, tok, m[1]] : null;
+  }
+
   // OCR text -> { id: 'x.yy' } for each component whose label line holds a version.
   function extractVersions(text, components) {
-    const found = {};
-    for (const line of String(text || '').split(/\r?\n/)) {
-      // "M.F.C." and "MF.C." -> "mfc"; a pattern also catches misreads like "MECC".
-      const lower = line.toLowerCase().replace(/\./g, '');
-      let best = null, bestScore = 0;
-      for (const c of components) {
-        let score = c.match.filter((k) => lower.includes(k.toLowerCase())).length;
-        if (score < c.match.length && c.pattern && c.pattern.test(lower)) score = c.match.length;
-        if (score === c.match.length && score > bestScore) { best = c; bestScore = score; }
-      }
-      if (!best || found[best.id] || NOT_A_VERSION_LINE.test(line)) continue;
-      const m = line.match(VERSION_TOKEN);
-      if (!m) continue;
-      const tok = repairToken(m[1]);
-      if (parseVersion(tok)) found[best.id] = tok;
+    return extractVersionsScored(String(text || '').split(/\r?\n/).map((t) => ({ text: t, conf: 0 })), components).found;
+  }
+
+  // OCR lines [{ text, conf }] -> { found: { id: 'x.yy' }, conf: { id: score } }.
+  function extractVersionsScored(lines, components) {
+    const found = {}, conf = {};
+    for (const l of lines) {
+      const hit = versionFromLine(l.text, components);
+      if (!hit || found[hit[0]]) continue;
+      found[hit[0]] = hit[1];
+      // The version word's own score; the line's score is dragged down by
+      // whatever else the reader saw on that row (buttons, glare).
+      const word = (l.words || []).find((w) => w.text.includes(hit[2]));
+      conf[hit[0]] = Math.round(word ? word.conf : l.conf);
     }
-    return found;
+    return { found, conf };
   }
 
   // OCR text -> { l1064: '886840', l755: '712190' }. The Service screen shows
@@ -98,6 +114,33 @@
       if (n * 2 > vs.length) out[id] = best;
     }
     return out;
+  }
+
+  // Yellow counts on the Service screen, top to bottom: User Shot, Lamp, System
+  // (1064), the same for 755, then Treatment History. words: [{ text, conf }]
+  // from the digits-only pass. Lamp counts are the 2nd and 5th. Position is
+  // only trusted when exactly 7 counts were seen, at most one of them
+  // misformatted, and both lamp counts well formed; otherwise nothing.
+  const COUNT_FORMAT = /^\d{1,3}(,\d{3})+$/;
+  function lampCountsFromWords(words) {
+    const counts = words.filter((w) => w.text.includes(','));
+    const none = { values: {}, conf: {} };
+    if (counts.length !== 7) return none;
+    if (counts.filter((w) => !COUNT_FORMAT.test(w.text)).length > 1) return none;
+    const a = counts[1], b = counts[4];
+    if (!COUNT_FORMAT.test(a.text) || !COUNT_FORMAT.test(b.text)) return none;
+    return { values: { l1064: a.text.replace(/,/g, ''), l755: b.text.replace(/,/g, '') },
+      conf: { l1064: Math.round(a.conf), l755: Math.round(b.conf) } };
+  }
+
+  // combineReadings with scores: the agreed value keeps its best score.
+  function combineScored(readings) {
+    const found = combineReadings(readings.map((r) => r.found));
+    const conf = {};
+    for (const id of Object.keys(found)) {
+      conf[id] = Math.max(...readings.filter((r) => r.found[id] === found[id]).map((r) => (r.conf || {})[id] || 0));
+    }
+    return { found, conf };
   }
 
   function allFound(found, components) { return components.every((c) => found[c.id]); }
@@ -268,7 +311,7 @@
   }
 
   const api = {
-    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, allFound, mergeOcr,
+    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, combineScored, extractVersionsScored, allFound, lampCountsFromWords, mergeOcr,
     conditions, visibleSteps, lampFlags, toCount,
     buildValues, renderLines, summaryCards, missingLabel, lineFlags,
   };
