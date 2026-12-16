@@ -58,5 +58,8 @@
     return availability;
   }
 
-  window.ClarityOCR = { readImageText, available };
+  // Start the reader before the tech takes the photo, so the scan only reads.
+  function warmUp() { getWorker().catch(() => {}); }
+
+  window.ClarityOCR = { readImageText, available, warmUp };
 })();

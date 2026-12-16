@@ -100,6 +100,8 @@
     return out;
   }
 
+  function allFound(found, components) { return components.every((c) => found[c.id]); }
+
   // fromPhoto: ids an earlier photo filled and the tech has not edited; a new
   // photo may replace those.
   function mergeOcr(current, found, fromPhoto = []) {
@@ -266,7 +268,7 @@
   }
 
   const api = {
-    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, mergeOcr,
+    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, allFound, mergeOcr,
     conditions, visibleSteps, lampFlags, toCount,
     buildValues, renderLines, summaryCards, missingLabel, lineFlags,
   };

@@ -110,3 +110,9 @@ test('combineReadings keeps what any reading found and drops values readings dis
     { sys: '1.05', mfc: '1.02', hp: '1.03' });
   assert.deepEqual(combineReadings([]), {});
 });
+
+const { allFound } = require('../src/logic.js');
+test('allFound says a scan can stop once every version is read', () => {
+  assert.equal(allFound({ gui: '1.06', sys: '1.05', mfc: '1.02', hp: '1.03' }, C.components), true);
+  assert.equal(allFound({ gui: '1.06', sys: '1.05', mfc: '1.02' }, C.components), false);
+});

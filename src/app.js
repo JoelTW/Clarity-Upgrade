@@ -287,6 +287,7 @@
     if (step.capture === 'versions') {
       $('callout').innerHTML = calloutHtml();
       if (ocrOk === false) $('scanStatus').hidden = true;
+      if (ocrOk && window.ClarityOCR.warmUp) window.ClarityOCR.warmUp();
     }
 
     $('backBtn').disabled = i === 0;
@@ -351,17 +352,20 @@
     const startedIn = job && job.id;
     const here = () => job && job.id === startedIn;
     // The reader's result depends on the photo's size (a line it misses at one
-    // size it reads at another), so read it at three sizes and combine.
+    // size it reads at another): read at 1600 px first, and only if a version
+    // is missing try other sizes and combine.
     const readings = [], lampReadings = [];
     try {
       for (let k = 0; k < SCAN_SIZES.length; k++) {
         if (!here()) return;
-        const pass = ' (pass ' + (k + 1) + ' of ' + SCAN_SIZES.length + ')';
+        const pass = k ? ' (another try, ' + (k + 1) + ' of ' + SCAN_SIZES.length + ')' : '';
         setScanStatus('Reading photo…' + pass);
         const img = await shrinkImage(file, SCAN_SIZES[k]);
         const text = await window.ClarityOCR.readImageText(img, (msg) => { if (here()) setScanStatus(msg + (/Reading/.test(msg) ? pass : '')); });
         readings.push(L.extractVersions(text, CONFIG.components));
         lampReadings.push(L.extractLampCounts(text));
+        // Most photos give every version on the first pass; stop there.
+        if (L.allFound(L.combineReadings(readings), CONFIG.components)) break;
       }
     } catch (e) {
       if (here()) setScanStatus('Could not read the photo. Type the versions in.');
@@ -370,7 +374,7 @@
     if (!here()) return;
     applyFound(L.combineReadings(readings), L.combineReadings(lampReadings));
   }
-  const SCAN_SIZES = [1200, 1600, 2000];
+  const SCAN_SIZES = [1600, 2000, 1200];
 
   // Phone photos are 12+ MP; the reader is much faster on ~2000 px and reads the
   // screen text just as well.
@@ -517,6 +521,9 @@
     } catch (e) { /* not allowed here */ }
   }
   if (window.ClarityOCR) {
-    window.ClarityOCR.available().then((ok) => { ocrOk = ok; if (!ok && job && current().step.capture === 'versions') render(); });
+    window.ClarityOCR.available().then((ok) => {
+      ocrOk = ok;
+      if (job && current().step.capture === 'versions') { if (!ok) render(); else window.ClarityOCR.warmUp(); }
+    });
   } else ocrOk = false;
 }
