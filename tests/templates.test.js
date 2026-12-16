@@ -149,7 +149,8 @@ test('both lamps over 900K are named together in plural', () => {
   assert.match(cards[4].text, /the 755nm and 1064nm lamp counts are high/);
 });
 
-test('no service password appears anywhere in the app content (public site)', () => {
-  const all = JSON.stringify(CONFIG);
-  assert.doesNotMatch(all, /XXXXXX/);
+test('no service password appears in the steps or notes (public site)', () => {
+  // A 4- to 6-digit number in the text would be a password; 1064 is a wavelength.
+  const text = JSON.stringify([CONFIG.steps, CONFIG.templates]);
+  assert.doesNotMatch(text, /\b(?!1064\b)\d{4,6}\b/);
 });
