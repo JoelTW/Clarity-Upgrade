@@ -59,9 +59,11 @@
       },
       {
         id: 'password', title: 'Password setup',
+        intro: 'The service passwords are not stored in this app. Use the ones from your Clarity II upgrade instructions.',
         items: [
           { type: 'tick', text: 'At the password prompt after reboot, enter the current service password.' },
-          { type: 'tick', text: 'The prompt says the password is now 6 digits. Enter the default XXXXXX and confirm it.' },
+          { type: 'tick', text: 'The prompt says the password is now 6 digits. Enter the new default 6-digit password and confirm it.' },
+          { type: 'tick', text: 'Tell the customer their new password.' },
         ],
       },
       {
@@ -139,8 +141,8 @@
           { num: true, t: 'Verified customer ICD Canisters. Customer currently using {{canister}} ICD.' },
           { num: true, t: 'Added 1234EZ label to the system.' },
           { num: true, t: 'Verified System FW - SYS {{sys_final}}, MFC {{mfc_final}}, HP {{hp_final}}' },
-          { num: true, when: 'guiLow', t: 'Upgraded GUI to {{gui_final}} and added sig file. Set new password to XXXXXX and informed customer of new password.' },
-          { num: true, when: 'guiCurrent', t: 'Verified GUI at {{gui_final}} and added sig file. Set new password to XXXXXX and informed customer of new password.' },
+          { num: true, when: 'guiLow', t: 'Upgraded GUI to {{gui_final}} and added sig file. Set the new 6-digit service password and informed customer of it.' },
+          { num: true, when: 'guiCurrent', t: 'Verified GUI at {{gui_final}} and added sig file. Set the new 6-digit service password and informed customer of it.' },
           { num: true, t: 'Copied and pasted the new "ML16_PulseWidthSetup755.csv" and "ML16_PulseWidthSetup1064.csv" to the Run folder' },
           { num: true, t: 'Adjusted internal settings: add lamp count exceeded message, add High Fluence message, a removed change password message.' },
           { num: true, t: 'Performed operational verification of ICD, and high fluence message for Alex and Yag.{{ops_note}}' },

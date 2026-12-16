@@ -1,19 +1,27 @@
 // Install the service worker, go offline, reload: the app and photo reading must still work.
 // Run: node tests/e2e/offline.js <baseUrl>
 const path = require('path');
-const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright');
+const { launch } = require('./browser');
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+  const browser = await launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   await page.goto(process.argv[2] + '/index.html');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   // The reader downloads in the background without the tech ever scanning.
-  await page.waitForFunction(async () => {
+  // (waitForFunction does not await an async check, so poll from here.)
+  const ready = () => page.evaluate(async () => {
     const c = await caches.open('clarity2-ocr-v1');
-    return (await c.keys()).length >= 7;
-  }, null, { timeout: 120000, polling: 1000 });
+    const keys = await c.keys();
+    if (keys.length < 7) return false;
+    for (const k of keys) if (!(await c.match(k))) return false;
+    return true;
+  });
+  for (let t = 0; !(await ready()); t++) {
+    if (t > 120) throw new Error('photo reader was not downloaded in the background');
+    await page.waitForTimeout(1000);
+  }
   await ctx.setOffline(true);
   await page.reload();
   console.log('offline h1:', await page.textContent('h1'));

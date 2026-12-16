@@ -1,8 +1,8 @@
 // Scan the fixture photo in a browser. Run: node tests/e2e/scan.js <baseUrl>
 const path = require('path');
-const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright');
+const { launch } = require('./browser');
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+  const browser = await launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

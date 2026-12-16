@@ -21,35 +21,46 @@
   // ---------- saved jobs ----------
   const J = window.ClarityJobs;
   const JOBS_KEY = 'clarity2.jobs.v1';
-  function readJobs() {
-    let raw = null;
-    try { raw = localStorage.getItem(JOBS_KEY); } catch (e) { /* storage unavailable */ }
-    let list = J.parseJobs(raw);
-    // Carry over the single job saved by the first version of the app.
-    try {
-      const old = JSON.parse(localStorage.getItem(KEY));
-      if (old && typeof old === 'object') {
-        const st = Object.assign(fresh(), old);
-        if (!J.isBlank(st, fresh())) list = list.concat([{ id: newId(), startedAt: Date.now(), updatedAt: Date.now(), done: false, state: st }]);
-        localStorage.removeItem(KEY);
-      }
-    } catch (e) { /* ignore */ }
-    return J.pruneJobs(list, Date.now()).filter((j) => !J.isBlank(Object.assign(fresh(), j.state), fresh()));
+  let storageOk = true; // false once a write fails, so the home screen can say so
+  function getRaw() { try { return localStorage.getItem(JOBS_KEY); } catch (e) { return null; } }
+  function putRaw(raw) {
+    try { localStorage.setItem(JOBS_KEY, raw); storageOk = true; return true; } catch (e) { storageOk = false; return false; }
   }
-  function writeJobs() { try { localStorage.setItem(JOBS_KEY, JSON.stringify(jobs)); } catch (e) { /* ignore */ } }
+  // Every write re-reads storage first (jobs.js), so jobs saved in another tab survive.
+  function writeJob(rec) { jobs = putRaw(J.saveJob(getRaw(), rec)) ? J.parseJobs(getRaw()) : J.upsertJob(jobs, rec); }
+  function dropJob(id) { jobs = putRaw(J.removeJob(getRaw(), id)) ? J.parseJobs(getRaw()) : jobs.filter((j) => j.id !== id); }
+  function readJobs() {
+    // Carry over the single job saved by the first version of the app; the old
+    // key is removed only once the job is safely stored under the new one.
+    try {
+      const rawOld = localStorage.getItem(KEY);
+      if (rawOld != null) {
+        const rec = J.migrateLegacy(rawOld, fresh(), Date.now(), newId);
+        if (!rec || putRaw(J.saveJob(getRaw(), rec))) localStorage.removeItem(KEY);
+      }
+    } catch (e) { /* storage unavailable */ }
+    const all = J.parseJobs(getRaw());
+    const keep = J.pruneJobs(all, Date.now()).filter((j) => !J.isBlank(Object.assign(fresh(), j.state), fresh()));
+    if (keep.length !== all.length) putRaw(JSON.stringify(keep));
+    return keep;
+  }
   function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   let jobs = readJobs();
-  writeJobs();
   let job = null; // the open job record, or null on the home screen
   let state = fresh();
   let ocrOk = null; // null = still checking, true/false once known
   function save() {
     if (!job) return;
     job = Object.assign({}, job, { updatedAt: Date.now(), state });
-    jobs = J.upsertJob(jobs, job);
-    writeJobs();
+    writeJob(job);
   }
+  // Another tab changed the saved jobs: refresh the list if it is showing.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== JOBS_KEY) return;
+    jobs = J.parseJobs(getRaw());
+    if (!job) render();
+  });
   function openJob(rec) {
     job = rec;
     state = Object.assign(fresh(), rec.state);
@@ -61,8 +72,8 @@
     openJob({ id: newId(), startedAt: now, updatedAt: now, done: false, state: fresh() });
   }
   function goHome() {
-    if (job && J.isBlank(state, fresh())) jobs = jobs.filter((j) => j.id !== job.id);
-    writeJobs();
+    if (job && J.isBlank(state, fresh())) dropJob(job.id);
+    else if (storageOk) jobs = J.parseJobs(getRaw());
     job = null;
     render();
     window.scrollTo(0, 0);
@@ -105,6 +116,8 @@
     return '<section class="card"><h2>VERSIONS</h2>' +
       '<label class="btn outline small row" style="justify-content:center" for="scanFile" id="scanLabel"' + (ocrOk === false ? ' hidden' : '') + '>' + ICON.cam + 'Scan a photo of the screen</label>' +
       '<input type="file" id="scanFile" accept="image/*" capture="environment" hidden>' +
+      '<label class="link-btn pick" for="pickFile" id="pickLabel"' + (ocrOk === false ? ' hidden' : '') + '>Or choose a photo you already took</label>' +
+      '<input type="file" id="pickFile" accept="image/*" hidden>' +
       '<span class="status" id="scanStatus" role="status"></span>' +
       CONFIG.components.map((c) => versionRow(c, state.versions[c.id], 'v-', status[c.id])).join('') +
       '</section>' +
@@ -134,7 +147,7 @@
         '<span>' + esc(c.label) + ' now shows <strong>' + esc(c.min) + '</strong> <span class="muted">(was ' + esc(state.versions[c.id]) + ')</span></span></label>').join('');
     if (kind === 'fw') {
       html += '<label class="tick"><input type="checkbox" data-field="noErrors"' + (state.noErrors ? ' checked' : '') +
-        '><span>No errors are shown on the system page.</span></label>';
+        '><span>No errors are shown on the system page. <span class="muted">(check only, not logged)</span></span></label>';
     }
     return html + '</section>';
   }
@@ -218,7 +231,11 @@
 
   // ---------- home ----------
   function jobStatus(rec) {
-    if (rec.done) return '<span class="job-status done">Done</span>';
+    if (rec.done) {
+      const open = L.summaryCards(Object.assign(fresh(), rec.state), CONFIG).filter((c) => c.blocked).length;
+      return open ? '<span class="job-status">Done · ' + open + ' note' + (open > 1 ? 's' : '') + ' incomplete</span>'
+        : '<span class="job-status done">Done</span>';
+    }
     const st = Object.assign(fresh(), rec.state);
     const list = L.visibleSteps(CONFIG, st);
     const i = Math.max(0, list.findIndex((x) => x.id === st.step));
@@ -234,6 +251,7 @@
     $('navList').innerHTML = '';
     const list = J.sortJobs(jobs);
     $('main').innerHTML = '<div><h1>My upgrades</h1><p class="intro">Drafts save as you go. Jobs are kept on this device for ' + J.MAX_AGE_DAYS + ' days.</p></div>' +
+      (storageOk ? '' : '<div class="callout">This browser is not letting the app save, so jobs will be lost when you close it. Turn off private browsing, or free up space.</div>') +
       '<button type="button" class="btn primary" id="startJob">Start a new upgrade</button>' +
       (list.length
         ? '<section><h2>RECENT</h2><ul class="jobs">' + list.map((r) =>
@@ -308,10 +326,10 @@
   // ---------- photo ----------
   function applyText(text) {
     const found = L.extractVersions(text, CONFIG.components);
-    const r = L.mergeOcr(state.versions, found);
+    const r = L.mergeOcr(state.versions, found, state.fromPhoto);
     state.versions = r.values;
     const lampsFound = L.extractLampCounts(text);
-    const lr = L.mergeOcr(state.lamps, lampsFound);
+    const lr = L.mergeOcr(state.lamps, lampsFound, state.fromPhoto);
     state.lamps = lr.values;
     state.fromPhoto = Array.from(new Set(state.fromPhoto.concat(r.filledIds, lr.filledIds)));
     save();
@@ -322,21 +340,43 @@
     const parts = [];
     if (n) parts.push(n + ' of ' + CONFIG.components.length + ' versions');
     if (nl) parts.push(nl + ' of 2 lamp counts');
-    $('scanStatus').textContent = parts.length === 0
+    setScanStatus(parts.length === 0
       ? 'No versions or lamp counts found. Type them in, or try a sharper photo.'
-      : 'Found ' + parts.join(' and ') + '.' + (kept ? ' Kept ' + kept + ' you had typed.' : '') + ' Check each one.';
+      : 'Found ' + parts.join(' and ') + '.' + (kept ? ' Kept ' + kept + ' you had typed.' : '') + ' Check each one.');
   }
+  function setScanStatus(msg) { if ($('scanStatus')) $('scanStatus').textContent = msg; }
 
   async function onScan(file) {
-    const status = $('scanStatus');
-    if (!window.ClarityOCR) { status.textContent = 'Photo reading is not available here. Type the versions in.'; return; }
+    if (!window.ClarityOCR) { setScanStatus('Photo reading is not available here. Type the versions in.'); return; }
+    // The photo belongs to the job that was open when it was taken; if the tech
+    // has moved on by the time reading finishes, the result is dropped.
+    const startedIn = job && job.id;
+    let text;
     try {
-      status.textContent = 'Reading photo…';
-      const text = await window.ClarityOCR.readImageText(file, (msg) => { if ($('scanStatus')) $('scanStatus').textContent = msg; });
-      applyText(text);
+      setScanStatus('Reading photo…');
+      const small = await shrinkImage(file);
+      text = await window.ClarityOCR.readImageText(small, (msg) => { if (job && job.id === startedIn) setScanStatus(msg); });
     } catch (e) {
-      status.textContent = 'Could not read the photo. Type the versions in.';
+      if (job && job.id === startedIn) setScanStatus('Could not read the photo. Type the versions in.');
+      return;
     }
+    if (!job || job.id !== startedIn) return;
+    applyText(text);
+  }
+
+  // Phone photos are 12+ MP; the reader is much faster on ~2000 px and reads the
+  // screen text just as well.
+  async function shrinkImage(file, maxSide = 2000) {
+    try {
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+      if (scale === 1) return file;
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * scale);
+      c.height = Math.round(bmp.height * scale);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      return await new Promise((res) => c.toBlob((b) => res(b || file), 'image/jpeg', 0.92));
+    } catch (e) { return file; }
   }
 
   // ---------- copy ----------
@@ -412,7 +452,7 @@
     } else if (t.dataset.field === 'noErrors') {
       state.noErrors = t.checked;
       save();
-    } else if (t.id === 'scanFile' && t.files && t.files[0]) {
+    } else if ((t.id === 'scanFile' || t.id === 'pickFile') && t.files && t.files[0]) {
       onScan(t.files[0]);
       t.value = '';
     }

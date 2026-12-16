@@ -1,3 +1,7 @@
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}
 [hidden]{display:none!important}
 :root{color-scheme:light dark;
   --bg:light-dark(#F4F6F8,#0F1419);--panel:light-dark(#FFFFFF,#1A2129);--ink:light-dark(#18212B,#E8ECF0);
@@ -88,6 +92,7 @@ summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
 .dialog-back{position:fixed;inset:0;background:rgba(15,20,25,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:11}
 .dialog{background:var(--panel);border-radius:12px;padding:20px;max-width:380px;display:flex;flex-direction:column;gap:12px}
 .dialog h2{font-size:18px;color:var(--ink);letter-spacing:0}
+.pick{display:flex;align-items:center;justify-content:center}
 .top-right{display:flex;align-items:center;gap:14px}
 .link-btn{background:none;border:0;color:var(--accent);font-weight:600;font-size:15px;min-height:44px;padding:0 4px;cursor:pointer}
 body.home .steps-nav,body.home .bottom,body.home .bar,body.home #homeBtn{display:none}

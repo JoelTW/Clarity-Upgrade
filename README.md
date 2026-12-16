@@ -7,7 +7,12 @@ ready to copy and paste. Works on phone and laptop, installs to the home
 screen, and works offline once loaded.
 
 **Proof of concept for internal testing.** Nothing is sent anywhere: job
-values stay in the browser on that device.
+values stay in the browser on that device, and photos are read on the device.
+Saved jobs are deleted after 30 days untouched.
+
+The site is public. Search engines are asked not to index it (robots meta
+tag), and `src/guard.js` turns away browsers that say they are bots, but the
+files themselves can still be requested by anyone with the URL.
 
 ## Editing the workflow
 
@@ -22,12 +27,28 @@ npm test                       # logic tests (node 22+)
 cd src && python3 -m http.server 8765   # then open http://localhost:8765
 ```
 
-Browser walk-throughs (need Playwright + Chrome): `tests/e2e/*.js`.
+Browser walk-throughs (need Playwright + Chrome), each taking the base URL:
+`walk.js` (a full job, phone and laptop), `scan.js`, `offline.js` (reload and
+scan offline), `bot.js` (bots are turned away), and `real.js <url> photos...`
+(scan real Service-screen photos; they are kept out of the repo because they
+show device ids).
 
-Pushing to `main` runs the tests and deploys `src/` to GitHub Pages.
+Every push and pull request runs the tests; pushing to `main` also deploys
+`src/` to GitHub Pages.
+
+## Offline and updates
+
+`src/sw.js` fetches app files and step photos network-first (3 s limit), so
+techs get updates as soon as they are online. The photo reader
+(`vendor/tesseract`, about 17 MB) is downloaded in the background on first
+visit and kept in its own cache. If you ever replace the vendor files, change
+`OCR_CACHE` in `sw.js` so phones fetch the new ones.
 
 ## Third-party code
 
 `src/vendor/tesseract/` holds Tesseract.js 7.0.0, tesseract.js-core 7.0.0
 and the English model from @tesseract.js-data/eng 1.0.0 (Apache-2.0, see the
 LICENSE files there). They read version numbers from a photo on the device.
+
+`src/fonts/` holds the Inter font (latin, 400-700) from @fontsource/inter
+5.3.2, under the SIL Open Font License (`LICENSE-Inter.txt`).

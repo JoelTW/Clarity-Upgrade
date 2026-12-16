@@ -46,3 +46,37 @@ test('parseJobs survives missing or broken storage', () => {
   assert.deepEqual(J.parseJobs('{"a":1}'), []);
   assert.deepEqual(J.parseJobs('[{"id":"a","startedAt":1,"updatedAt":1,"state":{}}, 5, {"id":"x"}]').map((j) => j.id), ['a']);
 });
+
+// Review fixes: read-modify-write so a second tab never loses jobs.
+test('saveJob keeps jobs another tab wrote since this tab loaded', () => {
+  const stored = JSON.stringify([job('x', 1), job('y', 0)]); // tab B added y
+  const out = JSON.parse(J.saveJob(stored, job('x', 0, { done: true })));
+  assert.deepEqual(out.map((j) => [j.id, j.done]), [['x', true], ['y', false]]);
+});
+
+test('removeJob removes only that job from what is stored now', () => {
+  const stored = JSON.stringify([job('x', 1), job('y', 0)]);
+  assert.deepEqual(JSON.parse(J.removeJob(stored, 'x')).map((j) => j.id), ['y']);
+});
+
+test('migrateLegacy turns the old single saved job into a draft', () => {
+  const fresh = { step: 'versions', versions: {} };
+  const out = J.migrateLegacy(JSON.stringify({ step: 'gui', versions: { gui: '1.06' } }), fresh, now, () => 'n1');
+  assert.equal(out.id, 'n1');
+  assert.equal(out.done, false);
+  assert.equal(out.startedAt, now);
+  assert.deepEqual(out.state, { step: 'gui', versions: { gui: '1.06' } });
+});
+
+test('migrateLegacy gives nothing for a missing, broken or blank old job', () => {
+  const fresh = { step: 'versions', versions: {} };
+  assert.equal(J.migrateLegacy(null, fresh, now, () => 'n'), null);
+  assert.equal(J.migrateLegacy('nope', fresh, now, () => 'n'), null);
+  assert.equal(J.migrateLegacy('{"step":"versions","versions":{}}', fresh, now, () => 'n'), null);
+});
+
+test('isBlank treats an un-ticked box as nothing entered', () => {
+  const fresh = { step: 'versions', ticks: {}, noErrors: null, bootOk: null };
+  assert.equal(J.isBlank({ step: 'versions', ticks: { 'gui:0': false }, noErrors: false, bootOk: null }, fresh), true);
+  assert.equal(J.isBlank({ step: 'versions', ticks: {}, noErrors: null, bootOk: false }, fresh), false, 'a No answer is input');
+});

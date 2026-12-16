@@ -124,7 +124,7 @@ test('renderLines skips lines whose condition is off and numbers the rest', () =
 
 test('GUI already current says verified, not upgraded', () => {
   const t = card(job({ versions: { sys: '1.08', mfc: '1.04', hp: '1.05', gui: '1.13' } }), 'feResolution').text;
-  assert.match(t, /^4\. Verified GUI at 1\.13 and added sig file\. Set new password to XXXXXX/m);
+  assert.match(t, /^4\. Verified GUI at 1\.13 and added sig file\. Set the new 6-digit service password and informed customer of it\./m);
   assert.doesNotMatch(t, /Upgraded GUI/);
 });
 
@@ -147,4 +147,9 @@ test('both lamps over 900K are named together in plural', () => {
   const cards = summaryCards(job({ lamps: { l1064: '923872', l755: '901000' } }), CONFIG);
   assert.match(cards[3].text, /the 755nm and 1064nm lamp counts exceed 900,000 pulses/);
   assert.match(cards[4].text, /the 755nm and 1064nm lamp counts are high/);
+});
+
+test('no service password appears anywhere in the app content (public site)', () => {
+  const all = JSON.stringify(CONFIG);
+  assert.doesNotMatch(all, /XXXXXX/);
 });

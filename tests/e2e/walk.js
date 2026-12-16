@@ -1,8 +1,8 @@
 // Browser walk-through of a job. Run: node tests/e2e/walk.js <baseUrl> <outDir>
-const { chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright');
+const { launch } = require('./browser');
 const [base, out] = process.argv.slice(2);
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+  const browser = await launch();
   const errors = [];
   for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['laptop', { width: 1280, height: 900 }]]) {
     const page = await browser.newPage({ viewport: vp });

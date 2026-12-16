@@ -6,8 +6,9 @@
 //   ('precache-ocr'), so scanning works offline without a scan while online.
 const VERSION = 'clarity2-v3';
 const OCR_CACHE = 'clarity2-ocr-v1';
-const SHELL = ['./', 'index.html', 'styles.css', 'data.js', 'logic.js', 'jobs.js', 'ocr.js', 'app.js',
-  'manifest.webmanifest', 'icons/icon-192.png', 'img/placeholder.svg'];
+const SHELL = ['./', 'index.html', 'styles.css', 'guard.js', 'data.js', 'logic.js', 'jobs.js', 'ocr.js', 'app.js',
+  'manifest.webmanifest', 'icons/icon-192.png', 'img/placeholder.svg',
+  'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-500-normal.woff2', 'fonts/inter-latin-600-normal.woff2', 'fonts/inter-latin-700-normal.woff2'];
 const OCR_FILES = ['vendor/tesseract/tesseract.min.js', 'vendor/tesseract/worker.min.js',
   'vendor/tesseract/core/tesseract-core-lstm.wasm.js', 'vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js',
   'vendor/tesseract/core/tesseract-core-relaxedsimd-lstm.wasm.js', 'vendor/tesseract/lang/eng.traineddata',
@@ -23,7 +24,14 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
-async function precacheOcr() {
+// One download at a time: two tabs or a reload must not fetch and replace the
+// same files at once (a replaced entry is briefly missing from the cache).
+let precaching = null;
+function precacheOcr() {
+  if (!precaching) precaching = downloadOcr().finally(() => { precaching = null; });
+  return precaching;
+}
+async function downloadOcr() {
   const c = await caches.open(OCR_CACHE);
   for (const f of OCR_FILES) {
     const url = new URL(f, self.registration.scope).href;

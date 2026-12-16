@@ -85,11 +85,13 @@
   }
 
   // Fill only fields the tech has not typed into; report which were filled.
-  function mergeOcr(current, found) {
+  // fromPhoto: ids an earlier photo filled and the tech has not edited; a new
+  // photo may replace those.
+  function mergeOcr(current, found, fromPhoto = []) {
     const values = { ...current };
     const filledIds = [];
     for (const [id, v] of Object.entries(found)) {
-      if (values[id] == null || String(values[id]).trim() === '') {
+      if (values[id] == null || String(values[id]).trim() === '' || fromPhoto.includes(id)) {
         values[id] = v;
         filledIds.push(id);
       }

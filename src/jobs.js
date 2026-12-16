@@ -34,20 +34,39 @@
     return new Intl.DateTimeFormat(locale, opts).format(new Date(job.startedAt)).replace(/ /g, ' ');
   }
 
-  function empty(v) {
+  // Nothing entered: blank strings, nulls, and un-ticked boxes (false inside
+  // ticks, or the noErrors tick). A top-level false like bootOk is an answer.
+  const TICK_KEYS = ['noErrors'];
+  function empty(v, nested) {
     if (v == null || v === '') return true;
-    if (Array.isArray(v)) return v.every(empty);
-    if (typeof v === 'object') return Object.values(v).every(empty);
+    if (v === false) return nested;
+    if (Array.isArray(v)) return v.every((x) => empty(x, true));
+    if (typeof v === 'object') return Object.values(v).every((x) => empty(x, true));
     return false;
   }
 
   // True when nothing has been entered yet, so the job is not worth keeping.
   function isBlank(state, fresh) {
     if (state.step !== fresh.step) return false;
-    return Object.keys(state).every((k) => k === 'step' || empty(state[k]));
+    return Object.keys(state).every((k) => k === 'step' || empty(state[k], TICK_KEYS.includes(k)));
   }
 
-  const api = { parseJobs, pruneJobs, sortJobs, upsertJob, jobTitle, isBlank, MAX_AGE_DAYS };
+  // Storage writes re-read what is stored now, so another tab's jobs survive.
+  function saveJob(raw, job) { return JSON.stringify(upsertJob(parseJobs(raw), job)); }
+  function removeJob(raw, id) { return JSON.stringify(parseJobs(raw).filter((j) => j.id !== id)); }
+
+  // The first version of the app kept one job under its own key; make it a draft.
+  // Its start time is unknown, so it is dated when it is carried over.
+  function migrateLegacy(rawOld, fresh, now, newId) {
+    let old;
+    try { old = JSON.parse(rawOld); } catch (e) { return null; }
+    if (!old || typeof old !== 'object' || Array.isArray(old)) return null;
+    const state = Object.assign({}, fresh, old);
+    if (isBlank(state, fresh)) return null;
+    return { id: newId(), startedAt: now, updatedAt: now, done: false, state };
+  }
+
+  const api = { saveJob, removeJob, migrateLegacy, parseJobs, pruneJobs, sortJobs, upsertJob, jobTitle, isBlank, MAX_AGE_DAYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityJobs = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

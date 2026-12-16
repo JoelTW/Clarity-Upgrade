@@ -92,3 +92,8 @@ test('extractVersions leaves out a version the reader split ("1.0 5")', () => {
 test('real photo 3: reads GUI, System and Handpiece', () => {
   assert.deepEqual(extractVersions(real(3), C.components), { gui: '1.06', sys: '1.05', hp: '1.05' });
 });
+
+test('mergeOcr lets a second photo replace values the first photo filled, not typed ones', () => {
+  assert.deepEqual(mergeOcr({ sys: '1.07', mfc: '1.01' }, { sys: '1.06', mfc: '1.04' }, ['mfc']),
+    { values: { sys: '1.07', mfc: '1.04' }, filledIds: ['mfc'] });
+});
