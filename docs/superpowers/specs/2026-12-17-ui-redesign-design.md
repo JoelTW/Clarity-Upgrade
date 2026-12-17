@@ -39,7 +39,8 @@ Joel left the how to me (2026-12-17); option 1.
 - Keep every step and instruction. No checkboxes for keeping place.
 - Light + dark, following the phone; light palette derived from the designer's dark tokens.
 - Remove the User verifications sentence "READY means it passed. If the system reports an error, contact Technical Support."
-- Typed Job name and City, Step 1 only, per job, both optional, start blank.
+- Typed Job name and City, Step 1 only, per job, both optional, start blank, in a compact row.
+- FE Resolution: fixed-height scroll box matching FE Update, not collapsed.
 - Keep the prototype's red "Verification failed" banner on the Copy into Salesforce screen.
 - Screens the prototype skipped use the same parts and keep their current content.
 
@@ -78,13 +79,13 @@ The full list (selected choice, neutral pill, number badge, etc.) is in the prev
 ### Screens
 
 - **My upgrades**: as the prototype. Card title is the Job name, or the date/time when there is none (date beneath when named); City line only if set; status pill (green Done, neutral "Draft · step N of M" or "Done · N notes incomplete"); four-column GUI/System/MFC/Handpiece grid with "—" for blank. Delete stays a separate icon button with the existing 8-second Undo (Joel to confirm vs the handoff's dialog). Storage warning and empty state kept.
-- **Version check**: Job details card (Job name, City), boot question, Versions card with the capture box (Take photo primary, Choose photo secondary; after a scan the box shows the photo thumbnail = View photo, and the scan status line), version rows, Lamp counts side by side (experimental tag + confirmation kept), upgrade summary notice. Badge for an empty value: none.
+- **Version check**: a compact Job details row at the top (Job name and City side by side, small labels marked optional, 40 px fields, no card heading), boot question, Versions card with the capture box (Take photo primary, Choose photo secondary; after a scan the box shows the photo thumbnail = View photo, and the scan status line), version rows, Lamp counts side by side (experimental tag + confirmation kept), upgrade summary notice. Badge for an empty value: none.
 - **Firmware / GUI**: instruction list (GUI) then a "Confirm new versions" card with confirmation rows. The firmware "No errors on the system page" line becomes a plain instruction (it was never logged).
 - **Security, Password, Pulse width**: instruction lists; Password keeps its "not stored in this app" intro.
-- **ICD**: instruction lists around a prominent 134A / 1234EZ two-option card; the 134A-only lines appear after it; the ICD Pass/Fail in its own card.
+- **ICD**: instruction lists around a prominent 134A / 1234EZ two-option card. The five 134A-only lines (Enable ICD Gas Type setting through confirming 134A) appear only for Yes, as today; a 1234EZ job skips them. Numbering runs on through what is shown. The ICD Pass/Fail sits in its own card.
 - **High fluence**: instruction lists with the 1064 nm and 755 nm Pass/Fail cards in place.
 - **User verifications**: two table cards (1064 nm, 755 nm), all 8 rows each, each with its Pass/Fail and details box. New intro: "For each row, set the pulse width, fluence and pulse rate. Press Standby and wait for internal calibration."
-- **Copy into Salesforce**: customer contact name; amber lamp notice; red "Verification failed" notice when either verification is Fail (shows each failure's details); one card per field. FE Resolution is collapsed by default with "Show full text"; Copy always copies the full text and says "Copied" only on success; if the clipboard is blocked, the card expands and selects the text (existing fallback). Blocked cards keep the "Still needed" list and no Copy. Customer questions and the two Save buttons stay.
+- **Copy into Salesforce**: customer contact name; amber lamp notice; red "Verification failed" notice when either verification is Fail (shows each failure's details); one card per field. FE Resolution shows in a scroll box the same height as the FE Update text (Joel, 2026-12-17), with no expand control; Copy always copies the full text and says "Copied" only on success; if the clipboard is blocked, the text is selected for a manual copy (existing fallback). Blocked cards keep the "Still needed" list and no Copy. Customer questions and the two Save buttons stay.
 
 ### Data
 
@@ -105,5 +106,7 @@ The full list (selected choice, neutral pill, number badge, etc.) is in the prev
 Exact spacing and type sizes (follow the prototype), icon set (inline SVG as today), and how the CSS is organised.
 
 ## Open with Joel
+
+- Automatic rough location for City (asked 2026-12-17): a "Use my location" tap that fills City via a free client-side reverse-geocoding service, typed fallback. Needs Joel's OK on the service.
 
 - Delete: keep Undo (current behaviour) or switch to the handoff's confirmation dialog.
