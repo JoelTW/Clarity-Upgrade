@@ -12,6 +12,8 @@
     ok: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
     up: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
     trash: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg>',
+    plus: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    pin: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
     copy: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   };
 
@@ -252,17 +254,27 @@
   function jobStatus(rec) {
     if (rec.done) {
       const open = L.summaryCards(Object.assign(fresh(), rec.state), CONFIG).filter((c) => c.blocked).length;
-      return open ? '<span class="job-status">Done · ' + open + ' note' + (open > 1 ? 's' : '') + ' incomplete</span>'
-        : '<span class="job-status done">Done</span>';
+      return open ? '<span class="pill neutral">Done · ' + open + ' note' + (open > 1 ? 's' : '') + ' incomplete</span>'
+        : '<span class="pill ok">' + ICON.ok + 'Done</span>';
     }
     const st = Object.assign(fresh(), rec.state);
     const list = L.visibleSteps(CONFIG, st);
     const i = Math.max(0, list.findIndex((x) => x.id === st.step));
-    return '<span class="job-status">Draft · step ' + (i + 1) + ' of ' + list.length + '</span>';
+    return '<span class="pill neutral">Draft · step ' + (i + 1) + ' of ' + list.length + '</span>';
   }
-  function jobDetail(rec) {
+  function jobGrid(rec) {
     const v = rec.state.versions || {};
-    return CONFIG.components.filter((c) => v[c.id]).map((c) => c.short + ' ' + v[c.id]).join(' · ');
+    return '<span class="job-grid">' + CONFIG.components.map((c) =>
+      '<span><small>' + esc(c.short) + '</small><strong>' + esc((v[c.id] || '').trim() || '—') + '</strong></span>').join('') + '</span>';
+  }
+  function jobCard(r) {
+    const m = J.jobMeta(r);
+    const sub = m.name || m.city ? '<span class="job-sub">' + (m.name ? '<span>' + esc(m.name) + '</span>' : '') +
+      (m.city ? '<span>' + ICON.pin + esc(m.city) + '</span>' : '') + '</span>' : '';
+    return '<li class="job-card"><button type="button" class="job-open job" data-open="' + esc(r.id) + '">' +
+      '<span class="job-head"><span><span class="job-title">' + esc(J.jobTitle(r)) + '</span>' + sub + '</span>' + jobStatus(r) + '</span>' +
+      jobGrid(r) + '</button>' +
+      '<button type="button" class="job-del" data-delete="' + esc(r.id) + '" aria-label="Delete the job from ' + esc(J.jobTitle(r)) + '">' + ICON.trash + '</button></li>';
   }
   // Delete with a short Undo instead of an "are you sure?" dialog.
   let undoRec = null, undoTimer = null;
@@ -287,18 +299,15 @@
   function renderHome() {
     document.body.classList.add('home');
     $('stepCount').textContent = '';
+    $('stepTitle').textContent = '';
     $('navList').innerHTML = '';
     const list = J.sortJobs(jobs);
     $('main').innerHTML = '<div><h1>My upgrades</h1><p class="intro">Drafts save as you go. Jobs are kept on this device for ' + J.MAX_AGE_DAYS + ' days.</p></div>' +
-      (storageOk ? '' : '<div class="callout">This browser is not letting the app save, so jobs will be lost when you close it. Turn off private browsing, or free up space.</div>') +
-      '<button type="button" class="btn primary" id="startJob">Start a new upgrade</button>' +
-      (list.length
-        ? '<section><h2>RECENT</h2><ul class="jobs">' + list.map((r) =>
-            '<li class="job-row"><button type="button" class="job" data-open="' + esc(r.id) + '"><span><span class="job-title">' + esc(J.jobTitle(r)) + '</span>' +
-            (jobDetail(r) ? '<br><span class="muted">' + esc(jobDetail(r)) + '</span>' : '') + '</span>' + jobStatus(r) + '</button>' +
-            '<button type="button" class="job-del" data-delete="' + esc(r.id) + '" aria-label="Delete the job from ' + esc(J.jobTitle(r)) + '">' + ICON.trash + '</button></li>').join('') +
-          '</ul></section>'
-        : '<p class="muted">No saved upgrades yet.</p>') +
+      (storageOk ? '' : '<div class="notice">This browser is not letting the app save, so jobs will be lost when you close it. Turn off private browsing, or free up space.</div>') +
+      '<button type="button" class="btn primary home-start" id="startJob">' + ICON.plus + 'Start a new upgrade</button>' +
+      '<section class="recent"><h2>Recent</h2>' + (list.length
+        ? '<ul class="jobs">' + list.map(jobCard).join('') + '</ul>'
+        : '<div class="card empty-jobs">No saved upgrades yet.</div>') + '</section>' +
       (undoRec ? '<div class="undo" role="status"><span>Job deleted.</span><button type="button" class="link-btn" id="undoDelete">Undo</button></div>' : '');
   }
 
@@ -308,6 +317,7 @@
     document.body.classList.remove('home');
     const { list, i, step } = current();
     $('stepCount').textContent = 'Step ' + (i + 1) + ' of ' + list.length;
+    $('stepTitle').textContent = step.title;
     $('barFill').style.width = Math.round(((i + 1) / list.length) * 100) + '%';
     $('navList').innerHTML = list.map((s, k) =>
       '<li class="' + (k < i ? 'past' : k === i ? 'here' : '') + '"' + (k === i ? ' aria-current="step"' : '') + '>' +

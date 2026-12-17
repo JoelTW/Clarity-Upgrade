@@ -4,7 +4,7 @@
 // - Photo reader (vendor/tesseract, ~17 MB): kept in its own cache that app
 //   updates do not wipe, and downloaded in the background when the page asks
 //   ('precache-ocr'), so scanning works offline without a scan while online.
-const VERSION = 'clarity2-v3';
+const VERSION = 'clarity2-v4';
 const OCR_CACHE = 'clarity2-ocr-v1';
 const SHELL = ['./', 'index.html', 'styles.css', 'guard.js', 'data.js', 'logic.js', 'jobs.js', 'ocr.js', 'app.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'img/placeholder.svg',
