@@ -246,6 +246,7 @@ const sections = {
     await page.click('[data-copy=feResolution]');
     await page.waitForTimeout(200);
     check('blocked clipboard: full text selected and hint shown', (await page.evaluate(() => getSelection().toString())) === full && (await page.isVisible('#hint-feResolution')));
+    check('FAQ section is titled "FAQ\'s"', (await page.textContent('details.card summary')).trim() === "FAQ's");
     check('customer questions and save buttons kept', (await page.locator('details.card').count()) === 1 && (await page.isVisible('#saveHome')) && (await page.isVisible('#saveAnother')));
     if (shots) await page.screenshot({ path: shots + '/summary.png', fullPage: true });
     // both verifications pass: no banner; the finished job shows a green Done pill at home

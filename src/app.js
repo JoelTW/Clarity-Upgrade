@@ -254,7 +254,7 @@
       (over.length ? '<div class="notice"><div><strong>Lamp count over 900,000</strong>Copy the chatter post below into the Work Order chatter, and tell the customer what is on the last card.</div></div>' : '') +
       verifyFailedHtml() +
       '<div id="cards">' + cardsHtml(cards) + '</div>' +
-      '<details class="card"><summary class="q">Customer questions</summary><dl class="faq">' +
+      '<details class="card"><summary class="q">FAQ\'s</summary><dl class="faq">' +
       (CONFIG.customerQuestions || []).map((x) => '<dt>' + esc(x.q) + '</dt><dd>' + esc(x.a) + '</dd>').join('') +
       '</dl></details>' +
       '<div class="row-end"><button type="button" class="btn outline" id="saveHome">Save and go to my jobs</button>' +
