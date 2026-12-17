@@ -256,6 +256,25 @@ const sections = {
     check('no page errors', errs.length === 0, errs);
     await ctx.close();
   },
+  // ---- Task 7: screenshots of every step, both themes, phone + laptop (only with a shots dir) ----
+  async gallery(browser) {
+    if (!shots) return;
+    for (const scheme of ['light', 'dark']) for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['laptop', { width: 1280, height: 900 }]]) {
+      const page = await browser.newPage({ viewport: vp, colorScheme: scheme });
+      await fresh(page); await page.click('#startJob');
+      await page.fill('#jobName', 'Oak Hill Dermatology'); await page.fill('#jobCity', 'Vista, CA');
+      await page.fill('#v-gui', '1.11'); await page.fill('#v-sys', '1.06'); await page.fill('#v-mfc', '1.04'); await page.fill('#v-hp', '1.05');
+      for (let k = 0; k < 10; k++) {
+        await page.screenshot({ path: `${shots}/${scheme}-${name}-${k + 1}.png`, fullPage: name === 'laptop' });
+        if (!(await page.isVisible('#nextBtn'))) break;
+        await page.click('#nextBtn');
+      }
+      await page.click('#homeBtn');
+      await page.screenshot({ path: `${shots}/${scheme}-${name}-home.png` });
+      await page.close();
+    }
+    check('gallery written', true);
+  },
 };
 
 (async () => {
