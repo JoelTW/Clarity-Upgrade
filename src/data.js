@@ -2,7 +2,7 @@
 // minimum versions, lamp thresholds or note templates; the page reads it as is.
 //
 // Item types:
-//   tick      a guidance line the tech ticks off (never logged)
+//   tick      a numbered guidance line, no checkbox (never logged)
 //   question  a Yes/No answer stored under `key` (logged)
 //   check     a Pass/Fail result stored under `key`; Fail needs a comment (logged)
 //   table     a quick-reference settings table (never logged)
@@ -34,7 +34,7 @@
       },
       {
         id: 'firmware', title: 'Firmware upgrade', capture: 'after:fw', showIf: 'fwLow',
-        intro: 'Upgrade each component below. Then go back to the system page and tick each one that now shows its new version.',
+        intro: 'Upgrade each component below. Then go back to the system page and confirm each one that now shows its new version.',
         items: [],
       },
       {
@@ -107,7 +107,7 @@
       },
       {
         id: 'verify', title: 'User verifications',
-        intro: 'Quick reference. For each row: set the pulse width, fluence and pulse rate, press Standby and wait for the internal calibration. READY means it passed. If the system reports an error, contact Technical Support.',
+        intro: 'For each row, set the pulse width, fluence and pulse rate. Press Standby and wait for internal calibration.',
         items: [
           { type: 'table', title: '1064nm', setup: '18mm spot cartridge, system at 1064nm, delivery fiber out of the holster.',
             columns: ['Pulse width', 'Fluence', 'Pulse rate'], rows: [['0.30', '0.60', 'Single'], ['0.30', '3.8', 'Single'], ['1.0', '0.80', 'Single'], ['1.0', '11', 'Single'], ['20', '2.6', 'Single'], ['20', '38', 'Single'], ['300', '2.8', 'Single'], ['300', '38', 'Single']] },

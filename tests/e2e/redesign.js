@@ -134,6 +134,76 @@ const sections = {
     if (shots) await p2.screenshot({ path: shots + '/versions.png', fullPage: true });
     await ctx2.close();
   },
+  // ---- Task 5: instructions, choices, confirmations ----
+  async steps(browser) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    await fresh(page);
+    await page.click('#startJob');
+    check('new job: no answer preselected', (await page.locator('[aria-pressed="true"]').count()) === 0);
+    await page.fill('#v-gui', '1.11'); await page.fill('#v-sys', '1.06'); await page.fill('#v-mfc', '1.04'); await page.fill('#v-hp', '1.05');
+    const seen = {};
+    const boxes = () => page.evaluate(() => [document.querySelectorAll('main input[type=checkbox]').length, document.querySelectorAll('main [data-confirm]').length]);
+    const nums = () => page.$$eval('main .step-n', (els) => els.map((e) => Number(e.textContent)));
+    for (let k = 0; k < 9; k++) {
+      await page.click('#nextBtn');
+      const title = (await page.textContent('h1')).trim();
+      const text = await page.textContent('main');
+      seen[title] = { boxes: await boxes(), nums: await nums(), text };
+      if (title === 'ICD auto activation') {
+        await page.click('#uses134A-no');
+        const t = await page.textContent('main');
+        check('ICD 1234EZ: no gas-type steps', !t.includes('Enable ICD Gas Type setting'));
+        const n = await nums();
+        check('ICD 1234EZ: numbering continuous', n.every((v, i) => v === i + 1) && n.length === 4, n);
+        await page.click('#uses134A-yes');
+        const n2 = await nums();
+        check('ICD 134A: five more steps, numbering continuous', n2.length === 9 && n2.every((v, i) => v === i + 1), n2);
+        check('ICD 134A: gas-type step shown', (await page.textContent('main')).includes('Enable ICD Gas Type setting'));
+        await page.click('#icd-fail');
+        const below = await page.evaluate(() => { const b = document.getElementById('icd-fail'), t = document.getElementById('cm-icd'); return !!t && t.getBoundingClientRect().top > b.getBoundingClientRect().bottom; });
+        check('Fail opens the details box below', below);
+        await page.click('#icd-fail');
+        check('tapping Fail again clears it', (await page.locator('#cm-icd').count()) === 0 && (await page.getAttribute('#icd-fail', 'aria-pressed')) === 'false');
+        await page.click('#icd-pass');
+      }
+      if (title === 'User verifications') {
+        check('verifications: two tables of 8 rows', JSON.stringify(await page.$$eval('main table tbody', (t) => t.map((x) => x.rows.length))) === '[8,8]');
+        await page.click('#verify755-fail');
+        await page.fill('#cm-verify755', 'Row 4 showed E12');
+        await page.locator('#cm-verify755').scrollIntoViewIfNeeded();
+        const gap = await page.evaluate(() => document.querySelector('.bottom').getBoundingClientRect().top - document.getElementById('cm-verify755').getBoundingClientRect().bottom);
+        check('last field is not under the footer', gap >= 0, gap);
+        if (shots) await page.screenshot({ path: shots + '/verify.png' });
+      }
+      if (title === 'Copy into Salesforce') break;
+    }
+    const titles = Object.keys(seen);
+    check('walked every step after Version check', titles.length === 9, titles);
+    check('firmware: only confirmation checkboxes', seen['Firmware upgrade'] && seen['Firmware upgrade'].boxes[0] === seen['Firmware upgrade'].boxes[1] && seen['Firmware upgrade'].boxes[1] >= 1, seen['Firmware upgrade'] && seen['Firmware upgrade'].boxes);
+    check('firmware: no-errors line is an instruction', seen['Firmware upgrade'] && seen['Firmware upgrade'].text.includes('No errors are shown on the system page.'));
+    check('GUI: one checkbox, the confirmation', seen['GUI software upgrade'] && JSON.stringify(seen['GUI software upgrade'].boxes) === '[1,1]', seen['GUI software upgrade'] && seen['GUI software upgrade'].boxes);
+    for (const t of ['Security upgrade', 'Password setup', 'ICD auto activation', 'Pulse width file setup', 'High fluence pop-up check', 'User verifications']) {
+      check(t + ': no checkboxes', seen[t] && seen[t].boxes[0] === 0, seen[t] && seen[t].boxes);
+    }
+    check('GUI: instructions numbered 1-4', seen['GUI software upgrade'] && JSON.stringify(seen['GUI software upgrade'].nums) === '[1,2,3,4]');
+    check('no "Guidance only" text anywhere', titles.every((t) => !seen[t].text.includes('Guidance only')));
+    check('READY sentence removed', titles.every((t) => !seen[t].text.includes('READY means it passed')));
+    check('new verification intro', seen['User verifications'] && seen['User verifications'].text.includes('For each row, set the pulse width, fluence and pulse rate. Press Standby and wait for internal calibration.'));
+    check('no inline step thumbnails', (await page.locator('.inline-img').count()) === 0);
+    check('no page errors', errs.length === 0, errs);
+    await page.close();
+    // legacy job with ticks + noErrors opens fine on the GUI step
+    const p2 = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const e2 = []; p2.on('pageerror', (e) => e2.push(e.message));
+    await fresh(p2);
+    const now = Date.now();
+    await p2.evaluate((j) => localStorage.setItem('clarity2.jobs.v1', j), JSON.stringify([{ id: 'L', startedAt: now, updatedAt: now, done: false,
+      state: { step: 'gui', versions: { gui: '1.11', sys: '1.08', mfc: '1.04', hp: '1.05' }, ticks: { 'gui:0': true, 'gui:1': true }, noErrors: true, bootOk: true } }]));
+    await p2.reload(); await p2.click('.job');
+    check('legacy job opens on its step', (await p2.textContent('h1')).trim() === 'GUI software upgrade' && e2.length === 0, e2);
+    await p2.close();
+  },
 };
 
 (async () => {

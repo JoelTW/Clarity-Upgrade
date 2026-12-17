@@ -14,6 +14,7 @@
     trash: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg>',
     plus: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     pin: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+    x: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>',
     copy: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   };
 
@@ -182,65 +183,67 @@
   function afterBody(kind) {
     const status = L.checkVersions(state.versions, CONFIG.components);
     const comps = CONFIG.components.filter((c) => c.kind === kind && status[c.id] === 'low');
-    let html = '<section class="card"><h2>CONFIRM NEW VERSIONS</h2>' +
+    let html = '<section class="card"><h2>Confirm new versions</h2><div>' +
       comps.map((c) =>
-        '<label class="tick"><input type="checkbox" data-confirm="' + c.id + '"' + (state.after[c.id] === c.min ? ' checked' : '') + '>' +
-        '<span>' + esc(c.label) + ' now shows <strong>' + esc(c.min) + '</strong> <span class="muted">(was ' + esc(state.versions[c.id]) + ')</span></span></label>').join('');
-    if (kind === 'fw') {
-      html += '<label class="tick"><input type="checkbox" data-field="noErrors"' + (state.noErrors ? ' checked' : '') +
-        '><span>No errors are shown on the system page. <span class="muted">(check only, not logged)</span></span></label>';
-    }
+        '<label class="confirm"><input type="checkbox" data-confirm="' + c.id + '"' + (state.after[c.id] === c.min ? ' checked' : '') + '>' +
+        '<span>' + esc(c.label) + ' now shows <strong>' + esc(c.min) + '</strong> <span class="muted">(was ' + esc(state.versions[c.id]) + ')</span></span></label>').join('') + '</div>';
+    if (kind === 'fw') html += '<p class="muted">Also check: No errors are shown on the system page.</p>';
     return html + '</section>';
   }
 
-  function itemHtml(step, item, idx) {
-    const key = step.id + ':' + CONFIG.steps.find((s) => s.id === step.id).items.indexOf(item);
-    if (item.type === 'question') {
-      const v = state[item.key];
-      return '<li class="item card"><div class="item-main"><span class="q" id="q-' + item.key + '">' + esc(item.text) + '</span>' +
-        '<div class="choice" role="group" aria-labelledby="q-' + item.key + '">' +
-        '<button type="button" id="' + item.key + '-yes" data-answer="' + item.key + '" data-value="yes" aria-pressed="' + (v === true) + '">Yes</button>' +
-        '<button type="button" id="' + item.key + '-no" data-answer="' + item.key + '" data-value="no" aria-pressed="' + (v === false) + '">No</button>' +
-        '</div>' +
-        (item.commentOn === 'no' && v === false
-          ? (item.help ? '<div class="notice">' + esc(item.help) + '</div>' : '') +
-            '<label class="muted" for="cm-' + item.commentKey + '">' + esc(item.commentLabel) + '</label>' +
-            '<textarea id="cm-' + item.commentKey + '" data-field="comment-' + item.commentKey + '">' + esc(state.comments[item.commentKey]) + '</textarea>'
-          : '') +
-        '</div></li>';
-    }
-    if (item.type === 'check') {
-      const v = state.checks[item.key];
-      return '<li class="item"><div class="item-main"><span class="q" id="c-' + item.key + '">' + esc(item.text) + '</span>' +
-        '<div class="choice" role="group" aria-labelledby="c-' + item.key + '">' +
-        '<button type="button" id="' + item.key + '-pass" data-check="' + item.key + '" data-value="pass" aria-pressed="' + (v === 'pass') + '">Pass</button>' +
-        '<button type="button" class="fail" id="' + item.key + '-fail" data-check="' + item.key + '" data-value="fail" aria-pressed="' + (v === 'fail') + '">Fail</button>' +
-        '</div>' +
-        (v === 'fail' ? '<label class="muted" for="cm-' + item.key + '">What happened? (required for the note)</label>' +
-          '<textarea id="cm-' + item.key + '" data-field="comment-' + item.key + '">' + esc(state.comments[item.key]) + '</textarea>' : '') +
-        '</div></li>';
-    }
-    if (item.type === 'table') {
-      return '<li class="item ref"><div class="item-main"><div class="note-title">' + esc(item.title) + '</div>' +
-        '<p class="muted">' + esc(item.setup) + '</p>' +
-        '<table class="ref-table"><thead><tr><th>#</th>' + item.columns.map((c) => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' +
-        item.rows.map((r, k) => '<tr><td>' + (k + 1) + '</td>' + r.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') +
-        '</tbody></table></div></li>';
-    }
-    const done = !!state.ticks[key];
-    const img = item.img ? esc(item.img) : '';
-    return '<li class="item' + (done ? ' done' : '') + '"><div class="item-main">' +
-      '<label class="tick"><input type="checkbox" data-tick="' + esc(key) + '"' + (done ? ' checked' : '') + '>' +
-      '<span><strong>' + (idx + 1) + '.</strong> ' + esc(item.text) + '</span></label>' +
-      (img ? '<button type="button" class="view-btn" data-view="' + img + '" data-cap="' + esc(item.text) + '">' + ICON.img + 'View image</button>' : '') +
+  // Pass/Fail (check) or Yes/No (question): two buttons, nothing chosen on a new
+  // job, a second tap clears; No/Fail opens the required details box below.
+  function questionHtml(item) {
+    const v = state[item.key];
+    return '<section class="card"><span class="q" id="q-' + item.key + '">' + esc(item.text) + '</span>' +
+      '<div class="choice" role="group" aria-labelledby="q-' + item.key + '">' +
+      '<button type="button" id="' + item.key + '-yes" data-answer="' + item.key + '" data-value="yes" aria-pressed="' + (v === true) + '">Yes</button>' +
+      '<button type="button" id="' + item.key + '-no" data-answer="' + item.key + '" data-value="no" aria-pressed="' + (v === false) + '">No</button>' +
       '</div>' +
-      (img ? '<button type="button" class="inline-img" data-view="' + img + '" data-cap="' + esc(item.text) + '" aria-label="Enlarge step photo"><img src="' + img + '" alt="Step photo"></button>' : '') +
-      '</li>';
+      (item.commentOn === 'no' && v === false
+        ? (item.help ? '<div class="notice">' + esc(item.help) + '</div>' : '') +
+          '<div class="fail-box"><label for="cm-' + item.commentKey + '">' + esc(item.commentLabel) + '</label>' +
+          '<textarea id="cm-' + item.commentKey + '" data-field="comment-' + item.commentKey + '">' + esc(state.comments[item.commentKey]) + '</textarea></div>'
+        : '') +
+      '</section>';
+  }
+  function checkHtml(item) {
+    const v = state.checks[item.key];
+    return '<section class="card"><span class="q" id="c-' + item.key + '">' + esc(item.text) + '</span>' +
+      '<div class="choice" role="group" aria-labelledby="c-' + item.key + '">' +
+      '<button type="button" class="pass" id="' + item.key + '-pass" data-check="' + item.key + '" data-value="pass" aria-pressed="' + (v === 'pass') + '">' + ICON.ok + 'Pass</button>' +
+      '<button type="button" class="fail" id="' + item.key + '-fail" data-check="' + item.key + '" data-value="fail" aria-pressed="' + (v === 'fail') + '">' + ICON.x + 'Fail</button>' +
+      '</div>' +
+      (v === 'fail' ? '<div class="fail-box"><label for="cm-' + item.key + '">What happened? (required for the note)</label>' +
+        '<textarea id="cm-' + item.key + '" data-field="comment-' + item.key + '">' + esc(state.comments[item.key]) + '</textarea></div>' : '') +
+      '</section>';
+  }
+  function tableHtml(item) {
+    return '<section class="card"><h2>' + esc(item.title) + '</h2><p class="muted">' + esc(item.setup) + '</p>' +
+      '<table class="ref-table"><thead><tr><th>#</th>' + item.columns.map((c) => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' +
+      item.rows.map((r, k) => '<tr><td>' + (k + 1) + '</td>' + r.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') +
+      '</tbody></table></section>';
+  }
+  function instructionHtml(item, n) {
+    const img = item.img ? esc(item.img) : '';
+    return '<li><span class="step-n">' + n + '</span><span class="step-text"><span>' + esc(item.text) + '</span>' +
+      (img ? '<button type="button" class="view-btn" data-view="' + img + '" data-cap="' + esc(item.text) + '">' + ICON.img + 'View image</button>' : '') +
+      '</span></li>';
   }
 
+  // Runs of guidance lines become one numbered list card; numbers run on
+  // through the step, counting only the lines shown.
   function itemsBody(step) {
     if (!step.items.length) return '';
-    return '<ol class="items">' + step.items.map((it, i) => itemHtml(step, it, i)).join('') + '</ol>';
+    let html = '', run = [], n = 0;
+    const flush = () => { if (run.length) html += '<section class="card"><ol class="steps">' + run.join('') + '</ol></section>'; run = []; };
+    for (const it of step.items) {
+      if (it.type === 'tick') { run.push(instructionHtml(it, ++n)); continue; }
+      flush();
+      html += it.type === 'question' ? questionHtml(it) : it.type === 'check' ? checkHtml(it) : it.type === 'table' ? tableHtml(it) : '';
+    }
+    flush();
+    return '<div class="items">' + html + '</div>';
   }
 
   function summaryBody() {
@@ -347,9 +350,6 @@
     if (step.capture === 'versions') body += jobDetailsHtml() + itemsBody(step) + versionsBody();
     else if (step.capture === 'summary') body += summaryBody();
     else {
-      if (step.items.some((it) => it.type === 'tick')) {
-        body += '<p class="muted">Guidance only. Tick each step as you go; the ticks are not logged.</p>';
-      }
       body += itemsBody(step);
       if (step.capture === 'after:fw') body += afterBody('fw');
       if (step.capture === 'after:gui') body += afterBody('gui');
@@ -583,20 +583,13 @@
 
   $('main').addEventListener('change', (e) => {
     const t = e.target;
-    if (t.dataset.tick) {
-      state.ticks[t.dataset.tick] = t.checked;
-      t.closest('.item').classList.toggle('done', t.checked);
-      save();
-    } else if (t.dataset.confirm) {
+    if (t.dataset.confirm) {
       const c = CONFIG.components.find((x) => x.id === t.dataset.confirm);
       state.after[c.id] = t.checked ? c.min : '';
       save();
     } else if (t.dataset.lampcheck) {
       state.lampsToCheck = state.lampsToCheck.filter((x) => x !== t.dataset.lampcheck);
       save(); render();
-    } else if (t.dataset.field === 'noErrors') {
-      state.noErrors = t.checked;
-      save();
     } else if ((t.id === 'scanFile' || t.id === 'pickFile') && t.files && t.files[0]) {
       onScan(t.files[0]);
       t.value = '';
