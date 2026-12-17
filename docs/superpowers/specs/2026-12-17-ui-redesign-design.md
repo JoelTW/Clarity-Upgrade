@@ -17,7 +17,7 @@ Make the live upgrade assistant look like the designer's prototype (warm charcoa
 ## Non-goals
 
 - No change to step order, conditions, minimum versions, lamp threshold, templates or note wording (`data.js` templates, `logic.js`).
-- No location or IP lookup, no new service, no Salesforce integration. Name and City never appear in the notes.
+- No IP lookup and no Salesforce integration. The only new outside call is the tap-to-fill city lookup (Location). Name and City never appear in the notes.
 - New app icons (they stay blue for now; the browser bar colour changes).
 
 ## Anti-goals (failure even if it looks right)
@@ -79,13 +79,21 @@ The full list (selected choice, neutral pill, number badge, etc.) is in the prev
 ### Screens
 
 - **My upgrades**: as the prototype. Card title is the Job name, or the date/time when there is none (date beneath when named); City line only if set; status pill (green Done, neutral "Draft · step N of M" or "Done · N notes incomplete"); four-column GUI/System/MFC/Handpiece grid with "—" for blank. Delete stays a separate icon button with the existing 8-second Undo (Joel to confirm vs the handoff's dialog). Storage warning and empty state kept.
-- **Version check**: a compact Job details row at the top (Job name and City side by side, small labels marked optional, 40 px fields, no card heading), boot question, Versions card with the capture box (Take photo primary, Choose photo secondary; after a scan the box shows the photo thumbnail = View photo, and the scan status line), version rows, Lamp counts side by side (experimental tag + confirmation kept), upgrade summary notice. Badge for an empty value: none.
+- **Version check**: a compact Job details row at the top (Job name and City side by side, small labels marked optional, 40 px fields, no card heading; a small "Use my location" link-button under City, see Location), boot question, Versions card with the capture box (Take photo primary, Choose photo secondary; after a scan the box shows the photo thumbnail = View photo, and the scan status line), version rows, Lamp counts side by side (experimental tag + confirmation kept), upgrade summary notice. Badge for an empty value: none.
 - **Firmware / GUI**: instruction list (GUI) then a "Confirm new versions" card with confirmation rows. The firmware "No errors on the system page" line becomes a plain instruction (it was never logged).
 - **Security, Password, Pulse width**: instruction lists; Password keeps its "not stored in this app" intro.
 - **ICD**: instruction lists around a prominent 134A / 1234EZ two-option card. The five 134A-only lines (Enable ICD Gas Type setting through confirming 134A) appear only for Yes, as today; a 1234EZ job skips them. Numbering runs on through what is shown. The ICD Pass/Fail sits in its own card.
 - **High fluence**: instruction lists with the 1064 nm and 755 nm Pass/Fail cards in place.
 - **User verifications**: two table cards (1064 nm, 755 nm), all 8 rows each, each with its Pass/Fail and details box. New intro: "For each row, set the pulse width, fluence and pulse rate. Press Standby and wait for internal calibration."
 - **Copy into Salesforce**: customer contact name; amber lamp notice; red "Verification failed" notice when either verification is Fail (shows each failure's details); one card per field. FE Resolution shows in a scroll box the same height as the FE Update text (Joel, 2026-12-17), with no expand control; Copy always copies the full text and says "Copied" only on success; if the clipboard is blocked, the text is selected for a manual copy (existing fallback). Blocked cards keep the "Still needed" list and no Copy. Customer questions and the two Save buttons stay.
+
+### Location (Joel chose this, 2026-12-17)
+
+- Only on a tap of "Use my location" on Step 1; never on page load, on resume or on My upgrades.
+- `navigator.geolocation.getCurrentPosition` with low accuracy, 10 s timeout, 10 min maximum age. Then `GET https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=…&longitude=…&localityLanguage=en` straight from the phone (the [fair-use policy](https://www.bigdatacloud.com/support/fair-use-policy-for-free-client-side-reverse-geocoding-api) requires client-side calls with the device's live location; no key).
+- City text = `city` (else `locality`) + ", " + the part of `principalSubdivisionCode` after the dash (e.g. "Vista, CA"); outside the US, the subdivision name. Only that text is saved; coordinates are never stored.
+- The tap fills City (the tech asked), and they can still edit it. While working: "Finding city…". Failures (permission refused, offline, timeout, no city) leave the field as it was and show one line: "Couldn't find the city. Type it instead."
+- The service worker never caches the lookup. Geolocation needs HTTPS, which GitHub Pages provides.
 
 ### Data
 
@@ -98,7 +106,7 @@ The full list (selected choice, neutral pill, number badge, etc.) is in the prev
 ## Testing
 
 - Unit tests (`tests/*.test.js`) must pass unchanged, except new tests for the card title and blank-job rule.
-- e2e: update `walk.js` (no `data-tick`), and cover: complete successful job; failed verification with details (banner + note text); below-minimum versions; lamp over 900K; photo failure then manual entry (`scan.js`, `real.js`); back and forth with resume; copying collapsed FE Resolution, including the blocked-clipboard fallback; name/city with name only, city only, both, neither; light and dark at 390 px and 1280 px.
+- e2e: update `walk.js` (no `data-tick`), and cover: complete successful job; failed verification with details (banner + note text); below-minimum versions; lamp over 900K; photo failure then manual entry (`scan.js`, `real.js`); back and forth with resume; copying collapsed FE Resolution, including the blocked-clipboard fallback; name/city with name only, city only, both, neither; location lookup success, refused permission and offline (geolocation and fetch stubbed); light and dark at 390 px and 1280 px.
 - Compare every Salesforce card's text before and after on the same saved job: must be identical.
 
 ## Left to the builder
@@ -107,6 +115,5 @@ Exact spacing and type sizes (follow the prototype), icon set (inline SVG as tod
 
 ## Open with Joel
 
-- Automatic rough location for City (asked 2026-12-17): a "Use my location" tap that fills City via a free client-side reverse-geocoding service, typed fallback. Needs Joel's OK on the service.
 
 - Delete: keep Undo (current behaviour) or switch to the handoff's confirmation dialog.
