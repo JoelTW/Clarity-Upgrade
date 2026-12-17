@@ -251,13 +251,28 @@
     const over = L.lampFlags(state.lamps, CONFIG.lampThresholds);
     return '<section class="card"><label class="q" for="customer">Customer contact name</label>' +
       '<input type="text" id="customer" autocomplete="off" data-field="customer" value="' + esc(state.customer) + '"></section>' +
-      (over.length ? '<div class="callout">Lamp count over 900,000. Copy the chatter post below into the Work Order chatter, and tell the customer what is on the last card.</div>' : '') +
+      (over.length ? '<div class="notice"><div><strong>Lamp count over 900,000</strong>Copy the chatter post below into the Work Order chatter, and tell the customer what is on the last card.</div></div>' : '') +
+      verifyFailedHtml() +
       '<div id="cards">' + cardsHtml(cards) + '</div>' +
       '<details class="card"><summary class="q">Customer questions</summary><dl class="faq">' +
       (CONFIG.customerQuestions || []).map((x) => '<dt>' + esc(x.q) + '</dt><dd>' + esc(x.a) + '</dd>').join('') +
       '</dl></details>' +
       '<div class="row-end"><button type="button" class="btn outline" id="saveHome">Save and go to my jobs</button>' +
       '<button type="button" class="btn primary" id="saveAnother">Save and add another</button></div>';
+  }
+
+  // Red banner when a user verification failed, with what the tech wrote.
+  function verifyFailedHtml() {
+    const rows = [['verify1064', '1064 nm'], ['verify755', '755 nm']].filter(([k]) => state.checks[k] === 'fail')
+      .map(([k, label]) => '<span style="display:block">' + label + ': ' + esc((state.comments[k] || '').trim() || 'No details entered.') + '</span>');
+    return rows.length ? '<div class="notice red" id="verifyFailed" role="status"><div><strong>Verification failed</strong>' + rows.join('') + '</div></div>' : '';
+  }
+
+  // The long FE Resolution note scrolls inside a box as tall as FE Update's.
+  const SCROLL_NOTES = ['feResolution'];
+  function sizeNotes() {
+    const u = $('note-feUpdate');
+    for (const id of SCROLL_NOTES) if ($('note-' + id) && u) $('note-' + id).style.setProperty('--uh', u.offsetHeight + 'px');
   }
 
   function cardsHtml(cards) {
@@ -268,7 +283,7 @@
       '</div>' +
       (c.blocked ? '<p class="muted">Still needed before this can be copied:</p><ul class="missing">' +
         c.missing.map((k) => '<li>' + esc(L.missingLabel(k)) + '</li>').join('') + '</ul>' : '') +
-      '<pre class="note" id="note-' + esc(c.id) + '">' + esc(c.text) + '</pre>' +
+      '<pre class="note' + (SCROLL_NOTES.includes(c.id) ? ' out-text scroll" tabindex="0' : '') + '" id="note-' + esc(c.id) + '">' + esc(c.text) + '</pre>' +
       '<p class="muted" id="hint-' + esc(c.id) + '" hidden>Copy was blocked here. The text is selected: press and hold it, then choose Copy.</p>' +
       '</section>').join('');
   }
@@ -355,6 +370,7 @@
       if (step.capture === 'after:gui') body += afterBody('gui');
     }
     $('main').innerHTML = body;
+    if (step.capture === 'summary') sizeNotes();
     if (step.capture === 'versions') {
       $('callout').innerHTML = calloutHtml();
       if (ocrOk === false) $('scanStatus').hidden = true;
@@ -578,7 +594,7 @@
     else if (f === 'city') state.city = v;
     save();
     refreshLive();
-    if (f === 'customer' && $('cards')) $('cards').innerHTML = cardsHtml(L.summaryCards(state, CONFIG));
+    if (f === 'customer' && $('cards')) { $('cards').innerHTML = cardsHtml(L.summaryCards(state, CONFIG)); sizeNotes(); }
   });
 
   $('main').addEventListener('change', (e) => {

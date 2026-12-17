@@ -204,6 +204,58 @@ const sections = {
     check('legacy job opens on its step', (await p2.textContent('h1')).trim() === 'GUI software upgrade' && e2.length === 0, e2);
     await p2.close();
   },
+  // ---- Task 6: Copy into Salesforce ----
+  async salesforce(browser) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+    const page = await ctx.newPage();
+    const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    await fresh(page);
+    await page.click('#startJob');
+    await page.click('#bootOk-yes');
+    await page.fill('#v-gui', '1.11'); await page.fill('#v-sys', '1.06'); await page.fill('#v-mfc', '1.04'); await page.fill('#v-hp', '1.05');
+    await page.fill('#l1064', '923872'); await page.fill('#l755', '9115');
+    await page.click('#nextBtn'); await page.check('[data-confirm=sys]');
+    await page.click('#nextBtn'); await page.check('[data-confirm=gui]');
+    for (let k = 0; k < 3; k++) await page.click('#nextBtn');
+    await page.click('#uses134A-yes'); await page.click('#icd-pass');
+    await page.click('#nextBtn'); await page.click('#nextBtn');
+    await page.click('#fluence1064-pass'); await page.click('#fluence755-pass');
+    await page.click('#nextBtn');
+    await page.click('#verify1064-pass'); await page.click('#verify755-fail'); await page.fill('#cm-verify755', 'Row 4 showed E12');
+    await page.click('#nextBtn');
+    check('summary: blocked FE Resolution shows "Still needed" and no Copy before the contact name', (await page.textContent('#cards')).includes('Still needed') && (await page.locator('[data-copy=feResolution]').count()) === 0);
+    await page.fill('#customer', 'Dana Smith');
+    const same = await page.evaluate(() => {
+      const rec = JSON.parse(localStorage.getItem('clarity2.jobs.v1')).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+      return window.ClarityLogic.summaryCards(rec.state, window.CLARITY_CONFIG).map((c) => [c.id, c.text === (document.getElementById('note-' + c.id) || {}).textContent]);
+    });
+    check('every note card text equals the template output', same.length >= 3 && same.every((x) => x[1]), same);
+    const hs = await page.evaluate(() => { const u = document.getElementById('note-feUpdate'), r = document.getElementById('note-feResolution'); return [u.clientHeight, r.clientHeight, r.scrollHeight]; });
+    check('FE Resolution box is as tall as FE Update and scrolls', Math.abs(hs[0] - hs[1]) <= 2 && hs[2] > hs[1], hs);
+    check('no expand control on FE Resolution', (await page.locator('#cards details').count()) === 0);
+    const banner = page.locator('#verifyFailed');
+    check('verification failed banner shows the 755 nm details', (await banner.count()) === 1 && (await banner.textContent()).includes('755 nm: Row 4 showed E12') && (await banner.getAttribute('class')).includes('red'));
+    const full = await page.textContent('#note-feResolution');
+    await page.click('[data-copy=feResolution]');
+    await page.waitForTimeout(200);
+    check('Copy puts the full FE Resolution text on the clipboard', (await page.evaluate(() => navigator.clipboard.readText())) === full);
+    check('button says Copied', (await page.textContent('[data-copy=feResolution]')).includes('Copied'));
+    await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('blocked')); });
+    await page.evaluate(() => { document.getElementById('note-feResolution').scrollTop = 200; });
+    await page.click('[data-copy=feResolution]');
+    await page.waitForTimeout(200);
+    check('blocked clipboard: full text selected and hint shown', (await page.evaluate(() => getSelection().toString())) === full && (await page.isVisible('#hint-feResolution')));
+    check('customer questions and save buttons kept', (await page.locator('details.card').count()) === 1 && (await page.isVisible('#saveHome')) && (await page.isVisible('#saveAnother')));
+    if (shots) await page.screenshot({ path: shots + '/summary.png', fullPage: true });
+    // both verifications pass: no banner; the finished job shows a green Done pill at home
+    await page.click('#backBtn'); await page.click('#verify755-pass'); await page.click('#nextBtn');
+    check('no banner when both verifications pass', (await page.locator('#verifyFailed').count()) === 0);
+    await page.click('#saveHome');
+    check('finished job: green Done pill', (await page.locator('.job-card .pill.ok').count()) === 1, await page.textContent('.job-card .pill'));
+    check('no page errors', errs.length === 0, errs);
+    await ctx.close();
+  },
 };
 
 (async () => {
