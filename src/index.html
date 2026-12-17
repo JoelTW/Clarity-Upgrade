@@ -8,15 +8,17 @@
 <meta name="claude:search" content="A step-by-step assistant for service technicians upgrading a Clarity II device. The tech reads versions from a photo of the device screen, follows checklists with step photos, records checks, and copies filled-in notes into Salesforce. Works like a guided wizard or field service checklist on phone and laptop.">
 <link rel="stylesheet" href="styles.css">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0B5CAD">
+<meta name="theme-color" content="#F7F5F3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151617" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <header class="top">
   <div class="top-row">
     <span class="brand">Clarity II upgrade</span>
-    <span class="top-right"><span id="stepCount" class="muted"></span><button type="button" id="homeBtn" class="link-btn">My jobs</button></span>
+    <button type="button" id="homeBtn" class="link-btn">My jobs <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h14M7 12h14M7 18h14M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
   </div>
+  <div class="progress-meta"><strong id="stepCount"></strong><span id="stepTitle"></span></div>
   <div class="bar" aria-hidden="true"><div id="barFill"></div></div>
 </header>
 <div class="shell">

@@ -25,13 +25,11 @@ const [base, out] = process.argv.slice(2);
     await page.click('#nextBtn'); // firmware
     await page.check('[data-confirm=sys]');
     await page.screenshot({ path: `${out}/${name}-1b-firmware.png`, fullPage: true });
-    await page.check('[data-field=noErrors]');
     await page.reload(); // lands on the home screen with the draft listed
     const draftRow = await page.textContent('.job');
     await page.click('.job'); // resume mid-job
     const resumed = await page.textContent('h1');
     await page.click('#nextBtn'); // gui
-    await page.check('[data-tick="gui:0"]');
     await page.check('[data-confirm=gui]');
     await page.screenshot({ path: `${out}/${name}-2-gui.png`, fullPage: true });
     if (name === 'phone') {
