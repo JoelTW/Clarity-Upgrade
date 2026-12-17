@@ -60,6 +60,80 @@ const sections = {
     check('320 px: long name does not widen the page', (await narrow.evaluate(() => document.documentElement.scrollWidth)) <= 320);
     await narrow.close();
   },
+  // ---- Task 4: Version check, job details, location ----
+  async versions(browser) {
+    const path = require('path');
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await fresh(page);
+    await page.click('#startJob');
+    check('job details: name and city empty on a new job', (await page.inputValue('#jobName')) === '' && (await page.inputValue('#jobCity')) === '');
+    check('job details: placeholders', (await page.getAttribute('#jobName', 'placeholder')) === 'Job name (optional)' && (await page.getAttribute('#jobCity', 'placeholder')) === 'City (optional)');
+    const h = await page.evaluate(() => document.querySelector('.jd').getBoundingClientRect().height);
+    check('job details row is slim (<= 48 px)', h <= 48, h);
+    check('job details row is above the boot question', await page.evaluate(() => !!(document.querySelector('.jd').compareDocumentPosition(document.getElementById('bootOk-yes')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    await page.fill('#jobName', 'Smith Clinic');
+    await page.fill('#jobCity', 'Carlsbad, CA');
+    await page.reload();
+    await page.click('.job');
+    check('name and city survive reload + resume', (await page.inputValue('#jobName')) === 'Smith Clinic' && (await page.inputValue('#jobCity')) === 'Carlsbad, CA');
+    await page.click('#homeBtn'); await page.click('#startJob');
+    check('a second new job starts blank', (await page.inputValue('#jobName')) === '' && (await page.inputValue('#jobCity')) === '');
+
+    // location: success
+    await ctx.grantPermissions(['geolocation']);
+    await ctx.setGeolocation({ latitude: 33.2, longitude: -117.24 });
+    let delay = 0, fail = false;
+    await page.route('**/reverse-geocode-client**', async (route) => {
+      if (delay) await new Promise((r) => setTimeout(r, delay));
+      if (fail) return route.abort();
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ city: 'Vista', principalSubdivisionCode: 'US-CA', countryCode: 'US' }) });
+    });
+    await page.click('#locateBtn');
+    await page.waitForFunction(() => document.getElementById('jobCity').value === 'Vista, CA', null, { timeout: 8000 }).catch(() => {});
+    check('location fills City', (await page.inputValue('#jobCity')) === 'Vista, CA', await page.inputValue('#jobCity'));
+    // location: lookup fails
+    fail = true; await page.fill('#jobCity', 'Typed');
+    await page.click('#locateBtn');
+    await page.waitForFunction(() => /Couldn/.test(document.getElementById('locateStatus').textContent), null, { timeout: 8000 }).catch(() => {});
+    check('lookup failure leaves City and says so', (await page.inputValue('#jobCity')) === 'Typed' && (await page.textContent('#locateStatus')) === "Couldn't find the city. Type it instead.", await page.textContent('#locateStatus'));
+    // late answer after switching jobs is dropped
+    fail = false; delay = 2000; await page.fill('#jobCity', '');
+    await page.click('#locateBtn');
+    await page.click('#homeBtn'); await page.click('#startJob');
+    await page.waitForTimeout(3000);
+    check('late answer not written into the new job', (await page.inputValue('#jobCity')) === '');
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('clarity2.jobs.v1')).map((j) => j.state.city || ''));
+    check('late answer not written into the old job either', !stored.includes('Vista, CA'), stored);
+    await ctx.close();
+    // permission refused
+    const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const p2 = await ctx2.newPage();
+    await fresh(p2); await p2.click('#startJob');
+    await p2.evaluate(() => { navigator.geolocation.getCurrentPosition = (ok, err) => err({ code: 1, message: 'denied' }); });
+    await p2.click('#locateBtn');
+    await p2.waitForTimeout(300);
+    check('refused permission says so', (await p2.textContent('#locateStatus')) === "Couldn't find the city. Type it instead.");
+
+    // boot No escalation
+    await p2.click('#bootOk-no');
+    const esc = await p2.evaluate(() => { const t = document.getElementById('cm-boot'); const n = t && t.closest('.card').querySelector('.notice'); return n ? [n.textContent, !!(n.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)] : null; });
+    check('boot No shows the escalation notice above the details', esc && esc[0].includes('Inform the customer immediately, then call Jesse, Mark, or Bernie.') && esc[1], esc);
+    // capture box and version rows
+    check('Take photo is primary', /Take photo/.test(await p2.textContent('#scanLabel')) && (await p2.getAttribute('#scanLabel', 'class')).includes('primary'));
+    check('Choose photo is outline', /Choose photo/.test(await p2.textContent('#pickLabel')) && (await p2.getAttribute('#pickLabel', 'class')).includes('outline'));
+    check('empty version shows no badge', (await p2.textContent('#b-v-gui')).trim() === '');
+    await p2.fill('#v-gui', '1.13'); await p2.fill('#v-sys', '1.06'); await p2.fill('#v-mfc', 'abc');
+    check('badges read Current / Upgrade / Check value', (await p2.textContent('#b-v-gui')).includes('Current') && (await p2.textContent('#b-v-sys')).includes('Upgrade') && (await p2.textContent('#b-v-mfc')).includes('Check value'));
+    const lampTops = await p2.evaluate(() => [document.getElementById('l1064').getBoundingClientRect().top, document.getElementById('l755').getBoundingClientRect().top]);
+    check('lamp counts side by side', Math.abs(lampTops[0] - lampTops[1]) < 2, lampTops);
+    await p2.setInputFiles('#pickFile', path.join(__dirname, '../fixtures/lamp-screen.png'));
+    await p2.waitForFunction(() => /Found|No versions|Could not|not available/.test(document.getElementById('scanStatus').textContent), null, { timeout: 120000 });
+    check('photo thumbnail shows in the capture box', await p2.isVisible('.capture-box [data-viewphoto] img'));
+    check('experimental lamp confirmation still there', (await p2.locator('[data-lampcheck]').count()) >= 1, await p2.textContent('#scanStatus'));
+    if (shots) await p2.screenshot({ path: shots + '/versions.png', fullPage: true });
+    await ctx2.close();
+  },
 };
 
 (async () => {

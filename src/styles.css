@@ -81,6 +81,10 @@ textarea{resize:vertical;min-height:92px}
 .notice.red{border-color:var(--red-line);background:var(--red-bg);color:var(--red)}
 .notice .icon{margin-top:1px}
 
+/* step items */
+.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.item-main{display:flex;flex-direction:column;gap:12px}
+
 /* instructions */
 .steps{list-style:none;margin:0;padding:0;display:grid}
 .steps li{display:grid;grid-template-columns:27px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}

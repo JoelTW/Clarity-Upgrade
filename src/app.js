@@ -18,7 +18,7 @@
   };
 
   function fresh() {
-    return { step: 'versions', versions: {}, after: {}, lamps: {}, noErrors: null, uses134A: null, bootOk: null, customer: '',
+    return { step: 'versions', jobName: '', city: '', versions: {}, after: {}, lamps: {}, noErrors: null, uses134A: null, bootOk: null, customer: '',
       checks: {}, comments: {}, ticks: {}, fromPhoto: [], photoConf: {}, lampsToCheck: [] };
   }
   // ---------- saved jobs ----------
@@ -98,7 +98,7 @@
 
   // ---------- step bodies ----------
   function badgeHtml(status) {
-    if (status === 'ok') return '<span class="badge ok">' + ICON.ok + 'OK</span>';
+    if (status === 'ok') return '<span class="badge ok">' + ICON.ok + 'Current</span>';
     if (status === 'low') return '<span class="badge low">' + ICON.up + 'Upgrade</span>';
     if (status === 'invalid') return '<span class="badge invalid">Check value</span>';
     return '';
@@ -118,33 +118,53 @@
   // tech ticks that they checked the number against the screen (or types it).
   function lampConfirm(id) {
     if (!state.lampsToCheck.includes(id)) return '';
-    return '<label class="tick small"><input type="checkbox" data-lampcheck="' + id + '"><span>I checked this against the screen</span></label>';
+    return '<label class="confirm small"><input type="checkbox" data-lampcheck="' + id + '"><span>I checked this against the screen</span></label>';
   }
 
   function versionRow(c, value, prefix, status) {
     const id = prefix + c.id;
     const photo = prefix === 'v-' && state.fromPhoto.includes(c.id);
-    return '<div class="row">' +
+    return '<div class="vrow">' +
       '<div class="vlabel"><label for="' + id + '">' + esc(c.label) + '</label>' +
       '<span class="muted">min ' + esc(c.min) + (photo ? ' · ' + photoTag(c.id) : '') + '</span></div>' +
       '<input type="text" inputmode="decimal" autocomplete="off" class="vinput" id="' + id + '" data-field="' + prefix + c.id + '" value="' + esc(value) + '">' +
       '<div class="badge-slot" id="b-' + id + '">' + badgeHtml(status) + '</div></div>';
   }
 
+  // Optional job name and city (Step 1 only); the pin fills City from the phone's location.
+  function jobDetailsHtml() {
+    return '<div class="jd">' +
+      '<label class="jd-f"><span class="sr">Job name, optional</span><input type="text" id="jobName" data-field="jobName" autocomplete="off" placeholder="Job name (optional)" value="' + esc(state.jobName) + '"></label>' +
+      '<label class="jd-f jd-city"><span class="sr">City, optional</span><input type="text" id="jobCity" data-field="city" autocomplete="address-level2" placeholder="City (optional)" value="' + esc(state.city) + '">' +
+      '<button type="button" class="jd-loc" id="locateBtn" aria-label="Use my location" title="Use my location">' + ICON.pin + '</button></label>' +
+      '<span class="jd-status" id="locateStatus" role="status"></span></div>';
+  }
+
+  function captureHead() {
+    if (photos[job.id]) {
+      return '<button type="button" class="capture-photo" data-viewphoto="1"><img src="' + photos[job.id] + '" alt="Your photo of the Service screen">' +
+        '<span><span class="capture-title">Version screen photo</span><span class="capture-sub" style="display:block">Tap to view</span></span></button>';
+    }
+    return '<div class="capture-intro"><div class="capture-icon">' + ICON.cam + '</div><div><div class="capture-title">Capture version screen</div>' +
+      '<div class="capture-sub">Scan the screen to fill in versions and lamp counts.</div></div></div>';
+  }
+
   function versionsBody() {
     const status = L.checkVersions(state.versions, CONFIG.components);
-    return '<section class="card"><h2>VERSIONS</h2>' +
-      '<label class="btn outline small row" style="justify-content:center" for="scanFile" id="scanLabel"' + (ocrOk === false ? ' hidden' : '') + '>' + ICON.cam + 'Scan a photo of the screen</label>' +
+    const ocr = ocrOk === false ? ' hidden' : '';
+    return '<section class="card"><h2>Versions</h2>' +
+      '<div class="capture-box"' + ocr + '><div id="captureHead">' + captureHead() + '</div>' +
+      '<div class="capture-actions">' +
+      '<label class="btn primary" for="scanFile" id="scanLabel">' + ICON.cam + (photos[job.id] ? 'Retake photo' : 'Take photo') + '</label>' +
+      '<label class="btn outline" for="pickFile" id="pickLabel">' + ICON.img + 'Choose photo</label></div>' +
       '<input type="file" id="scanFile" accept="image/*" capture="environment" hidden>' +
-      '<label class="link-btn pick" for="pickFile" id="pickLabel"' + (ocrOk === false ? ' hidden' : '') + '>Or choose a photo you already took</label>' +
       '<input type="file" id="pickFile" accept="image/*" hidden>' +
-      '<span class="status" id="scanStatus" role="status"></span>' +
-      viewPhotoBtn('View photo') +
-      CONFIG.components.map((c) => versionRow(c, state.versions[c.id], 'v-', status[c.id])).join('') +
+      '<span class="status" id="scanStatus" role="status"></span></div>' +
+      '<div>' + CONFIG.components.map((c) => versionRow(c, state.versions[c.id], 'v-', status[c.id])).join('') + '</div>' +
       '</section>' +
-      '<section class="card"><h2>LAMP COUNTS</h2>' + viewPhotoBtn('View photo to read the counts') + '<div class="grid2">' +
-      '<div><label for="l1064">1064nm</label>' + (state.fromPhoto.includes('l1064') ? photoTag('l1064') : '') + '<input type="text" inputmode="numeric" id="l1064" data-field="lamp-l1064" value="' + esc(state.lamps.l1064) + '">' + lampConfirm('l1064') + '</div>' +
-      '<div><label for="l755">755nm</label>' + (state.fromPhoto.includes('l755') ? photoTag('l755') : '') + '<input type="text" inputmode="numeric" id="l755" data-field="lamp-l755" value="' + esc(state.lamps.l755) + '">' + lampConfirm('l755') + '</div>' +
+      '<section class="card"><h2>Lamp counts</h2>' + viewPhotoBtn('View photo to read the counts') + '<div class="grid2">' +
+      '<div><label for="l1064">1064 nm</label>' + (state.fromPhoto.includes('l1064') ? photoTag('l1064') : '') + '<input type="text" inputmode="numeric" id="l1064" data-field="lamp-l1064" value="' + esc(state.lamps.l1064) + '">' + lampConfirm('l1064') + '</div>' +
+      '<div><label for="l755">755 nm</label>' + (state.fromPhoto.includes('l755') ? photoTag('l755') : '') + '<input type="text" inputmode="numeric" id="l755" data-field="lamp-l755" value="' + esc(state.lamps.l755) + '">' + lampConfirm('l755') + '</div>' +
       '</div></section><div id="callout"></div>';
   }
 
@@ -152,9 +172,9 @@
     const status = L.checkVersions(state.versions, CONFIG.components);
     const low = CONFIG.components.filter((c) => status[c.id] === 'low').map((c) => c.label);
     if (!low.length) return '';
-    return '<div class="callout" role="status">' + esc(low.join(' and ')) +
-      (low.length > 1 ? ' are' : ' is') + ' below minimum. ' +
-      (low.length > 1 ? 'Their upgrade steps have' : 'Its upgrade step has') + ' been added.</div>';
+    return '<div class="notice" role="status"><div><strong>' + low.length + (low.length > 1 ? ' components require' : ' component requires') + ' an upgrade</strong>' +
+      esc(low.join(' and ')) + (low.length > 1 ? ' are' : ' is') + ' below minimum. ' +
+      (low.length > 1 ? 'Their upgrade steps have' : 'Its upgrade step has') + ' been added.</div></div>';
   }
 
   // Low components with their target version; ticking one confirms the system
@@ -177,13 +197,13 @@
     const key = step.id + ':' + CONFIG.steps.find((s) => s.id === step.id).items.indexOf(item);
     if (item.type === 'question') {
       const v = state[item.key];
-      return '<li class="item"><div class="item-main"><span class="q" id="q-' + item.key + '">' + esc(item.text) + '</span>' +
+      return '<li class="item card"><div class="item-main"><span class="q" id="q-' + item.key + '">' + esc(item.text) + '</span>' +
         '<div class="choice" role="group" aria-labelledby="q-' + item.key + '">' +
         '<button type="button" id="' + item.key + '-yes" data-answer="' + item.key + '" data-value="yes" aria-pressed="' + (v === true) + '">Yes</button>' +
         '<button type="button" id="' + item.key + '-no" data-answer="' + item.key + '" data-value="no" aria-pressed="' + (v === false) + '">No</button>' +
         '</div>' +
         (item.commentOn === 'no' && v === false
-          ? (item.help ? '<div class="callout">' + esc(item.help) + '</div>' : '') +
+          ? (item.help ? '<div class="notice">' + esc(item.help) + '</div>' : '') +
             '<label class="muted" for="cm-' + item.commentKey + '">' + esc(item.commentLabel) + '</label>' +
             '<textarea id="cm-' + item.commentKey + '" data-field="comment-' + item.commentKey + '">' + esc(state.comments[item.commentKey]) + '</textarea>'
           : '') +
@@ -324,7 +344,7 @@
       '<span class="dot">' + (k < i ? '✓' : k + 1) + '</span>' + esc(s.title) + '</li>').join('');
 
     let body = '<div><h1>' + esc(step.title) + '</h1>' + (step.intro ? '<p class="intro">' + esc(step.intro) + '</p>' : '') + '</div>';
-    if (step.capture === 'versions') body += itemsBody(step) + versionsBody();
+    if (step.capture === 'versions') body += jobDetailsHtml() + itemsBody(step) + versionsBody();
     else if (step.capture === 'summary') body += summaryBody();
     else {
       if (step.items.some((it) => it.type === 'tick')) {
@@ -342,7 +362,7 @@
     }
 
     $('backBtn').disabled = i === 0;
-    $('backBtn').style.visibility = i === 0 ? 'hidden' : 'visible';
+    $('backBtn').style.display = i === 0 ? 'none' : '';
     const next = list[i + 1];
     $('nextBtn').textContent = next ? 'Next: ' + next.title : 'Done';
     $('nextBtn').hidden = !next;
@@ -403,6 +423,7 @@
     if (photos[jobId]) URL.revokeObjectURL(photos[jobId]);
     photos[jobId] = URL.createObjectURL(file);
     document.querySelectorAll('[data-viewphoto]').forEach((b) => { b.hidden = false; });
+    if ($('captureHead') && job && job.id === jobId) $('captureHead').innerHTML = captureHead();
   }
   function viewPhotoBtn(label) {
     return '<button type="button" class="btn outline small row" data-viewphoto="1"' + (photos[job.id] ? '' : ' hidden') + '>' + ICON.img + esc(label) + '</button>';
@@ -463,6 +484,33 @@
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
       return await new Promise((res) => c.toBlob((b) => res(b || file), 'image/jpeg', 0.92));
     } catch (e) { return file; }
+  }
+
+  // ---------- location ----------
+  // Only on a tap: the phone's position -> a city name from BigDataCloud's free
+  // client-side lookup. Only the city text is kept; a late answer for a job the
+  // tech has left is dropped.
+  const GEO_URL = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
+  function locateCity() {
+    const startedIn = job && job.id;
+    const status = (msg) => { if (job && job.id === startedIn && $('locateStatus')) $('locateStatus').textContent = msg; };
+    const failed = () => status("Couldn't find the city. Type it instead.");
+    if (!navigator.geolocation) { failed(); return; }
+    status('Finding city…');
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      try {
+        const q = '?latitude=' + pos.coords.latitude + '&longitude=' + pos.coords.longitude + '&localityLanguage=en';
+        const res = await fetch(GEO_URL + q);
+        if (!res.ok) throw new Error('lookup ' + res.status);
+        const city = L.cityFromGeocode(await res.json());
+        if (!city) throw new Error('no city');
+        if (!job || job.id !== startedIn) return;
+        state.city = city;
+        save();
+        if ($('jobCity')) $('jobCity').value = city;
+        status('');
+      } catch (e) { failed(); }
+    }, failed, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
   }
 
   // ---------- copy ----------
@@ -526,6 +574,8 @@
     }
     else if (f.startsWith('comment-')) state.comments[f.slice(8)] = v;
     else if (f === 'customer') state.customer = v;
+    else if (f === 'jobName') state.jobName = v;
+    else if (f === 'city') state.city = v;
     save();
     refreshLive();
     if (f === 'customer' && $('cards')) $('cards').innerHTML = cardsHtml(L.summaryCards(state, CONFIG));
@@ -566,6 +616,8 @@
       state.checks[k] = state.checks[k] === b.dataset.value ? null : b.dataset.value;
       save(); render(b.id);
       if (state.checks[k] === 'fail' && $('cm-' + k)) $('cm-' + k).focus();
+    } else if (b.id === 'locateBtn') {
+      locateCity();
     } else if (b.dataset.viewphoto && photos[job.id]) {
       openViewer(photos[job.id], 'Your photo of the Service screen');
     } else if (b.dataset.view) {
