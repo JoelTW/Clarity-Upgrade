@@ -256,6 +256,29 @@ const sections = {
     check('no page errors', errs.length === 0, errs);
     await ctx.close();
   },
+  // ---- Final review fixes ----
+  async review(browser) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await fresh(page); await page.click('#startJob');
+    await page.fill('#v-gui', '1.13'); await page.fill('#v-sys', '1.08'); await page.fill('#v-mfc', '1.04'); await page.fill('#v-hp', '1.05');
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.focus('#bootOk-yes');
+    const gap = await page.evaluate(() => document.getElementById('bootOk-yes').getBoundingClientRect().top - document.querySelector('.top').getBoundingClientRect().bottom);
+    check('a field focused from below is not hidden under the sticky header', gap >= 0, gap);
+    await ctx.grantPermissions(['geolocation']);
+    await ctx.setGeolocation({ latitude: 33.2, longitude: -117.24 });
+    await page.route('**/reverse-geocode-client**', async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ city: 'Vista', principalSubdivisionCode: 'US-CA', countryCode: 'US' }) });
+    });
+    await page.click('#locateBtn');
+    await page.fill('#jobCity', 'Oceanside');
+    await page.waitForTimeout(2500);
+    check('a city typed while the lookup runs is kept', (await page.inputValue('#jobCity')) === 'Oceanside', await page.inputValue('#jobCity'));
+    await ctx.close();
+  },
+
   // ---- Task 7: screenshots of every step, both themes, phone + laptop (only with a shots dir) ----
   async gallery(browser) {
     if (!shots) return;

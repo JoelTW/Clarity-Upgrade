@@ -97,7 +97,7 @@ The full list (selected choice, neutral pill, number badge, etc.) is in the prev
 
 ### Data
 
-- `fresh()` gains `jobName: ''` and `city: ''`; old jobs load with both blank. `jobs.js` gets a card-title helper (name, else date). Name and City count as "entered" for the blank-job cleanup.
+- `fresh()` gains `jobName: ''` and `city: ''`; old jobs load with both blank. `jobs.js` gets `jobMeta` (trimmed name and city) for the card's subtext; the card title stays the date. Name and City count as "entered" for the blank-job cleanup.
 - `state.ticks` is no longer written; old values are ignored.
 - `data.js`: `tick` items render as numbered instructions (type name kept to avoid churn; header comment updated to say they are guidance lines); verification intro changed as above. Nothing else in `data.js` changes.
 - `noErrors` is no longer set by new jobs; old jobs keep the stored value, which nothing reads for notes.

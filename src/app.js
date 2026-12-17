@@ -513,6 +513,7 @@
     const failed = () => status("Couldn't find the city. Type it instead.");
     if (!navigator.geolocation) { failed(); return; }
     status('Finding city…');
+    const before = state.city; // a city the tech types meanwhile wins
     navigator.geolocation.getCurrentPosition(async (pos) => {
       try {
         const q = '?latitude=' + pos.coords.latitude + '&longitude=' + pos.coords.longitude + '&localityLanguage=en';
@@ -521,6 +522,7 @@
         const city = L.cityFromGeocode(await res.json());
         if (!city) throw new Error('no city');
         if (!job || job.id !== startedIn) return;
+        if (state.city !== before) { status(''); return; }
         state.city = city;
         save();
         if ($('jobCity')) $('jobCity').value = city;
