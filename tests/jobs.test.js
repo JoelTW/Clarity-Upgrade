@@ -80,3 +80,20 @@ test('isBlank treats an un-ticked box as nothing entered', () => {
   assert.equal(J.isBlank({ step: 'versions', ticks: { 'gui:0': false }, noErrors: false, bootOk: null }, fresh), true);
   assert.equal(J.isBlank({ step: 'versions', ticks: {}, noErrors: null, bootOk: false }, fresh), false, 'a No answer is input');
 });
+
+test('jobMeta returns trimmed name and city, blank when missing', () => {
+  assert.deepEqual(J.jobMeta({ state: { jobName: '  Oak Hill ', city: 'Vista, CA ' } }), { name: 'Oak Hill', city: 'Vista, CA' });
+  assert.deepEqual(J.jobMeta({ state: {} }), { name: '', city: '' });
+});
+
+test('isBlank is false once only a job name or city is typed', () => {
+  const fresh = { step: 'versions', versions: {}, jobName: '', city: '' };
+  assert.equal(J.isBlank(Object.assign({}, fresh, { jobName: 'X' }), fresh), false);
+  assert.equal(J.isBlank(Object.assign({}, fresh, { city: 'Vista' }), fresh), false);
+});
+
+test('a legacy job with ticks and noErrors but no name/city still parses and has blank meta', () => {
+  const rec = { id: 'a', startedAt: 1, updatedAt: 1, done: true, state: { step: 'summary', ticks: { 'gui:0': true }, noErrors: true } };
+  assert.equal(J.parseJobs(JSON.stringify([rec])).length, 1);
+  assert.deepEqual(J.jobMeta(rec), { name: '', city: '' });
+});

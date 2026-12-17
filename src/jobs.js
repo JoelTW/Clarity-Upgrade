@@ -34,6 +34,13 @@
     return new Intl.DateTimeFormat(locale, opts).format(new Date(job.startedAt)).replace(/ /g, ' ');
   }
 
+  // The optional name and city typed on Step 1, for the job card.
+  function jobMeta(job) {
+    const st = (job && job.state) || {};
+    const t = (v) => (typeof v === 'string' ? v.trim() : '');
+    return { name: t(st.jobName), city: t(st.city) };
+  }
+
   // Nothing entered: blank strings, nulls, and un-ticked boxes (false inside
   // ticks, or the noErrors tick). A top-level false like bootOk is an answer.
   const TICK_KEYS = ['noErrors'];
@@ -66,7 +73,7 @@
     return { id: newId(), startedAt: now, updatedAt: now, done: false, state };
   }
 
-  const api = { saveJob, removeJob, migrateLegacy, parseJobs, pruneJobs, sortJobs, upsertJob, jobTitle, isBlank, MAX_AGE_DAYS };
+  const api = { saveJob, removeJob, migrateLegacy, parseJobs, pruneJobs, sortJobs, upsertJob, jobTitle, jobMeta, isBlank, MAX_AGE_DAYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityJobs = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
