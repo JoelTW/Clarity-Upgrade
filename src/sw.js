@@ -4,10 +4,11 @@
 // - Photo reader (vendor/tesseract, ~17 MB): kept in its own cache that app
 //   updates do not wipe, and downloaded in the background when the page asks
 //   ('precache-ocr'), so scanning works offline without a scan while online.
-const VERSION = 'clarity2-v5';
+const VERSION = 'clarity2-v6';
 const OCR_CACHE = 'clarity2-ocr-v1';
 const SHELL = ['./', 'index.html', 'styles.css', 'guard.js', 'data.js', 'logic.js', 'jobs.js', 'ocr.js', 'app.js',
-  'manifest.webmanifest', 'icons/icon-192.png', 'img/placeholder.svg',
+  'manifest.webmanifest', 'icons/icon-192.png',
+  'img/steps/deviceset-fluence.svg', 'img/steps/explorer-edit-copy.svg', 'img/steps/explorer-gui-sig.svg', 'img/steps/explorer-nand-run.svg', 'img/steps/explorer-package-gui.svg', 'img/steps/explorer-package-pulse.svg', 'img/steps/explorer-pulse-copy.svg', 'img/steps/explorer-pulse-selectall.svg', 'img/steps/explorer-run-paste.svg', 'img/steps/gui-copy-confirm-yes.svg', 'img/steps/gui-copy-success.svg', 'img/steps/gui-folder-1-package.svg', 'img/steps/gui-folder-2-gui.svg', 'img/steps/password-1-enter.svg', 'img/steps/password-2-six-digits.svg', 'img/steps/password-3-new.svg', 'img/steps/password-4-success.svg', 'img/steps/run-confirm-replace.svg', 'img/steps/system-menu-gui-upgrade.svg', 'img/steps/system-menu-quit.svg',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-500-normal.woff2', 'fonts/inter-latin-600-normal.woff2', 'fonts/inter-latin-700-normal.woff2'];
 const OCR_FILES = ['vendor/tesseract/tesseract.min.js', 'vendor/tesseract/worker.min.js',
   'vendor/tesseract/core/tesseract-core-lstm.wasm.js', 'vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js',

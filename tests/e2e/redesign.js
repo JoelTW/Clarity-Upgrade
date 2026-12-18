@@ -182,11 +182,11 @@ const sections = {
     check('walked every step after Version check', titles.length === 9, titles);
     check('firmware: only confirmation checkboxes', seen['Firmware upgrade'] && seen['Firmware upgrade'].boxes[0] === seen['Firmware upgrade'].boxes[1] && seen['Firmware upgrade'].boxes[1] >= 1, seen['Firmware upgrade'] && seen['Firmware upgrade'].boxes);
     check('firmware: no-errors line is an instruction', seen['Firmware upgrade'] && seen['Firmware upgrade'].text.includes('No errors are shown on the system page.'));
-    check('GUI: one checkbox, the confirmation', seen['GUI software upgrade'] && JSON.stringify(seen['GUI software upgrade'].boxes) === '[1,1]', seen['GUI software upgrade'] && seen['GUI software upgrade'].boxes);
+    check('GUI: no checkboxes (confirmation moved after the restart)', seen['GUI software upgrade'] && JSON.stringify(seen['GUI software upgrade'].boxes) === '[0,0]', seen['GUI software upgrade'] && seen['GUI software upgrade'].boxes);
     for (const t of ['Security upgrade', 'Password setup', 'ICD auto activation', 'Pulse width file setup', 'High fluence pop-up check', 'User verifications']) {
       check(t + ': no checkboxes', seen[t] && seen[t].boxes[0] === 0, seen[t] && seen[t].boxes);
     }
-    check('GUI: instructions numbered 1-4', seen['GUI software upgrade'] && JSON.stringify(seen['GUI software upgrade'].nums) === '[1,2,3,4]');
+    check('GUI: instructions numbered 1-6', seen['GUI software upgrade'] && JSON.stringify(seen['GUI software upgrade'].nums) === '[1,2,3,4,5,6]');
     check('no "Guidance only" text anywhere', titles.every((t) => !seen[t].text.includes('Guidance only')));
     check('READY sentence removed', titles.every((t) => !seen[t].text.includes('READY means it passed')));
     check('new verification intro', seen['User verifications'] && seen['User verifications'].text.includes('For each row, set the pulse width, fluence and pulse rate. Press Standby and wait for internal calibration.'));

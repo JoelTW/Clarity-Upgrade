@@ -48,3 +48,42 @@ test('lampFlags fires at or over the threshold', () => {
 test('lamp threshold is 900,000 pulses on both lamps', () => {
   assert.deepEqual(CONFIG.lampThresholds, { l1064: 900000, l755: 900000 });
 });
+
+// ---- step pictures ----
+const fs = require('node:fs');
+const path = require('node:path');
+const SRC = path.join(__dirname, '..', 'src');
+const allItems = CONFIG.steps.flatMap((s) => s.items.map((i) => ({ ...i, step: s.id })));
+const textOf = (id) => CONFIG.steps.find((s) => s.id === id).items.map((i) => i.text || '').join(' ');
+
+test('every step picture exists and is cached for offline', () => {
+  const sw = fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8');
+  const imgs = allItems.filter((i) => i.img).map((i) => i.img);
+  assert.ok(imgs.length >= 20);
+  for (const img of imgs) {
+    assert.ok(fs.existsSync(path.join(SRC, img)), img + ' missing');
+    assert.ok(sw.includes("'" + img + "'"), img + ' not in sw.js');
+    assert.notEqual(img, 'img/placeholder.svg');
+  }
+});
+
+test('step pictures carry no device identity', () => {
+  const dir = path.join(SRC, 'img', 'steps');
+  for (const f of fs.readdirSync(dir)) {
+    const svg = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.ok(!/Device (Name|ID)\s*:\s*[A-Z0-9]/.test(svg) && !/HB104/.test(svg), f);
+  }
+});
+
+test('pulse width replace prompt says Yes to All', () => {
+  assert.match(textOf('pulsewidth'), /Yes to All/);
+});
+
+test('GUI step goes through the software package folder', () => {
+  assert.match(textOf('gui'), /TA260308W-01 Software Package/);
+  assert.match(textOf('gui'), /GUI v1\.13 Folder/);
+});
+
+test('version check still opens with the boot question', () => {
+  assert.equal(CONFIG.steps[0].items[0].key, 'bootOk');
+});
