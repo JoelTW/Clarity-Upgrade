@@ -87,3 +87,14 @@ test('GUI step goes through the software package folder', () => {
 test('version check still opens with the boot question', () => {
   assert.equal(CONFIG.steps[0].items[0].key, 'bootOk');
 });
+
+test('settings items use the spec values', () => {
+  const items = (id) => CONFIG.steps.find((s) => s.id === id).items;
+  const after = (id, re) => { const it = items(id); const k = it.findIndex((i) => re.test(i.text || '')); return it[k + 1]; };
+  assert.deepEqual(after('icd', /^Set wavelength 1064nm/),
+    { type: 'settings', wl: '1064', pw: '0.50', fl: '90', rate: 'Single', spot: '3', icd: { pre: '5', delay: '5', post: '5' } });
+  assert.deepEqual(after('fluence', /select YAG 1064nm/), { type: 'settings', wl: '1064', pw: '40', fl: '50', rate: '0.5', spot: '15' });
+  assert.deepEqual(after('fluence', /Long-press the 755nm icon/), { type: 'settings', wl: '755', pw: '40', fl: '34', rate: '0.5', spot: '15' });
+  const tables = items('verify').filter((i) => i.type === 'table');
+  assert.deepEqual(tables.map((t) => [t.wl, t.spot]), [['1064', '18'], ['755', '18']]);
+});

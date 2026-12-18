@@ -199,3 +199,8 @@ body.home .steps-nav,body.home .bottom,body.home .progress-meta,body.home .bar,b
 }
 @media(max-width:350px){.vrow{grid-template-columns:minmax(0,1fr) 70px 84px;gap:6px}}
 @media(prefers-reduced-motion:reduce){#barFill{transition:none}}
+.settings-card{padding:0;overflow:hidden}
+.settings-card svg{display:block;width:100%;height:auto}
+.ref-table tr[data-row]{cursor:pointer}
+.ref-table tr[data-row]:hover td{background:var(--panel2)}
+.row-btn{min-width:32px;min-height:32px;border:1px solid var(--ctl-line);border-radius:8px;background:transparent;color:var(--ink);font-weight:600}
