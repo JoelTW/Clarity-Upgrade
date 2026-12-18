@@ -26,6 +26,25 @@ const sections = {
     check('no page errors', errs.length === 0, errs);
     await page.close();
   },
+  async guiConfirm(browser) {
+    const low = { ...ok, gui: '1.11' };
+    const has = (page) => page.locator('[data-confirm=gui]').count();
+    const { page, errs } = await openOn(browser, 'gui', { versions: low });
+    check('no GUI confirmation on the GUI step', (await has(page)) === 0);
+    await page.click('#nextBtn'); await page.click('#nextBtn'); await page.click('#nextBtn'); // security, password, icd
+    check('on ICD, none before the 134A answer is Yes', (await has(page)) === 0);
+    await page.click('#uses134A-yes');
+    check('on ICD after 134A Yes', (await has(page)) === 1);
+    await page.click('#uses134A-no');
+    check('gone again after No', (await has(page)) === 0);
+    await page.click('#nextBtn'); await page.click('#nextBtn'); // pulse width, fluence
+    check('on the fluence check for 1234EZ', (await page.textContent('h1')).trim() === 'High fluence pop-up check' && (await has(page)) === 1);
+    await page.check('[data-confirm=gui]');
+    const after = await page.evaluate(() => JSON.parse(localStorage.getItem('clarity2.jobs.v1'))[0].state.after.gui);
+    check('ticking records GUI 1.13', after === '1.13', after);
+    check('no page errors', errs.length === 0, errs);
+    await page.close();
+  },
   async settings(browser) {
     const { page, errs } = await openOn(browser, 'icd');
     const svg = page.locator('.settings-card svg');

@@ -325,6 +325,14 @@
     return region ? place + ', ' + region : place;
   }
 
+  // The new GUI version only shows after a restart, so its confirmation sits on
+  // the first step that sends the tech back into service mode after the
+  // password setup: the ICD step for 134A customers, otherwise the fluence check.
+  function guiConfirmStepId(config, state) {
+    if (!conditions(config, state).guiLow) return null;
+    return state.uses134A === true ? 'icd' : 'fluence';
+  }
+
   // ---------- treatment screen ----------
   // Draws the machine's treatment screen with a step's settings, as SVG markup.
   // 755 is light and 1064 dark, as on the machine. s: { wl, pw, fl, rate, spot, icd? }
@@ -396,7 +404,7 @@
   const api = {
     parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, combineScored, extractVersionsScored, allFound, lampCountsFromWords, mergeOcr,
     conditions, visibleSteps, lampFlags, toCount,
-    buildValues, renderLines, summaryCards, missingLabel, lineFlags, cityFromGeocode, settingsSvg,
+    buildValues, renderLines, summaryCards, missingLabel, lineFlags, cityFromGeocode, settingsSvg, guiConfirmStepId,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityLogic = api;

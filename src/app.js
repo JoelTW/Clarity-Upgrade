@@ -380,8 +380,8 @@
     else {
       body += itemsBody(step);
       if (step.capture === 'after:fw') body += afterBody('fw');
-      if (step.capture === 'after:gui') body += afterBody('gui');
     }
+    if (step.id === L.guiConfirmStepId(CONFIG, state)) body += afterBody('gui');
     $('main').innerHTML = body;
     if (step.capture === 'summary') sizeNotes();
     if (step.capture === 'versions') {

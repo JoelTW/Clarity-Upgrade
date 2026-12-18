@@ -29,8 +29,7 @@ const [base, out] = process.argv.slice(2);
     const draftRow = await page.textContent('.job');
     await page.click('.job'); // resume mid-job
     const resumed = await page.textContent('h1');
-    await page.click('#nextBtn'); // gui
-    await page.check('[data-confirm=gui]');
+    await page.click('#nextBtn'); // gui (its version is confirmed after the restart, on ICD)
     await page.screenshot({ path: `${out}/${name}-2-gui.png`, fullPage: true });
     if (name === 'phone') {
       await page.click('.view-btn >> nth=0');
@@ -39,6 +38,7 @@ const [base, out] = process.argv.slice(2);
     }
     for (let k = 0; k < 3; k++) await page.click('#nextBtn'); // security, password, icd
     await page.click('#uses134A-yes');
+    await page.check('[data-confirm=gui]'); // first service-mode visit after the restart
     await page.click('#icd-fail');
     await page.fill('#cm-icd', 'Stayed at 5/5/5');
     await page.screenshot({ path: `${out}/${name}-4-icd.png`, fullPage: true });

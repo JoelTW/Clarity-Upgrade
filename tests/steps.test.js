@@ -98,3 +98,13 @@ test('settings items use the spec values', () => {
   const tables = items('verify').filter((i) => i.type === 'table');
   assert.deepEqual(tables.map((t) => [t.wl, t.spot]), [['1064', '18'], ['755', '18']]);
 });
+
+test('GUI 1.13 confirmation lands on the first service-mode step after the restart', () => {
+  const { guiConfirmStepId } = require('../src/logic.js');
+  const low = { ...allOk, gui: '1.11' };
+  assert.equal(guiConfirmStepId(CONFIG, { versions: allOk, uses134A: true }), null);
+  assert.equal(guiConfirmStepId(CONFIG, { versions: low, uses134A: true }), 'icd');
+  assert.equal(guiConfirmStepId(CONFIG, { versions: low, uses134A: false }), 'fluence');
+  assert.equal(guiConfirmStepId(CONFIG, { versions: low, uses134A: null }), 'fluence');
+  assert.equal(CONFIG.steps.find((s) => s.id === 'gui').capture, undefined);
+});

@@ -216,9 +216,9 @@ const sections = {
     await page.fill('#v-gui', '1.11'); await page.fill('#v-sys', '1.06'); await page.fill('#v-mfc', '1.04'); await page.fill('#v-hp', '1.05');
     await page.fill('#l1064', '923872'); await page.fill('#l755', '9115');
     await page.click('#nextBtn'); await page.check('[data-confirm=sys]');
-    await page.click('#nextBtn'); await page.check('[data-confirm=gui]');
+    await page.click('#nextBtn');
     for (let k = 0; k < 3; k++) await page.click('#nextBtn');
-    await page.click('#uses134A-yes'); await page.click('#icd-pass');
+    await page.click('#uses134A-yes'); await page.check('[data-confirm=gui]'); await page.click('#icd-pass');
     await page.click('#nextBtn'); await page.click('#nextBtn');
     await page.click('#fluence1064-pass'); await page.click('#fluence755-pass');
     await page.click('#nextBtn');
