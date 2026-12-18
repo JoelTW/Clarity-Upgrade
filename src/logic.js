@@ -287,7 +287,7 @@
     sys_final: 'ML System FW version (after upgrade, at or above minimum)',
     mfc_final: 'ML16 MFC FW version (after upgrade, at or above minimum)',
     hp_final: 'ML16 Handpiece FW version (after upgrade, at or above minimum)',
-    gui_final: 'ML GUI version (after upgrade, at or above minimum)',
+    gui_final: 'ML GUI version (after upgrade: confirm it on the ICD step if 134A, otherwise on Pulse width file setup)',
     update_summary: 'All four versions on the Version check step',
     gui_found: 'ML GUI version (Version check step)',
     sys_found: 'ML System FW version (Version check step)',
@@ -325,10 +325,87 @@
     return region ? place + ', ' + region : place;
   }
 
+  // The new GUI version only shows after a restart, so its confirmation sits on
+  // the first step that sends the tech back into service mode after the
+  // password setup: the ICD step for 134A customers, otherwise Pulse width.
+  // data.js places the card with a { type: 'guiConfirm' } item.
+  function guiConfirmStepId(config, state) {
+    if (!conditions(config, state).guiLow) return null;
+    return state.uses134A === true ? 'icd' : 'pulsewidth';
+  }
+
+  // ---------- treatment screen ----------
+  // Draws the machine's treatment screen with a step's settings, as SVG markup.
+  // 755 is light and 1064 dark, as on the machine. s: { wl, pw, fl, rate, spot, icd? }
+  function settingsSvg(s) {
+    const x = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const D = s.wl === '1064';
+    const c = D
+      ? { bg: '#23272d', ink: '#f4f7f9', acc: '#3cc3dc', dim: '#8e98a2', ring: '#3a4048', panel: '#2a2f35', ribbon: '#4fb6cf', rtxt: '#eaf6fa' }
+      : { bg: '#e9f1f7', ink: '#2b2f33', acc: '#2f8fd8', dim: '#8e9aa6', ring: '#cfdbe5', panel: '#f6f9fb', ribbon: '#3b9be0', rtxt: '#ffffff' };
+    const T = (X, Y, size, fill, txt, extra) => '<text x="' + X + '" y="' + Y + '" font-size="' + size + '" fill="' + fill + '"' + (extra || '') + '>' + txt + '</text>';
+    const mid = ' text-anchor="middle"', bold = ' font-weight="700"';
+    const o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" data-wl="' + (D ? '1064' : '755') + '" font-family="Arial, Helvetica, sans-serif">',
+      '<rect width="1000" height="700" fill="' + c.bg + '"/><rect width="1000" height="64" fill="#2a2e34"/>'];
+    [[20, 'Alex 755 nm', !D], [240, 'YAG 1064 nm', D]].forEach(([X, l, on]) => {
+      o.push('<rect x="' + X + '" y="12" width="205" height="42" rx="3" fill="none" stroke="' + (on ? '#5fd0e6' : '#454b53') + '" stroke-width="2.5"/>' +
+        T(X + 102, 42, 24, on ? '#e9f6fa' : '#5a6068', l, mid + bold));
+    });
+    o.push('<circle cx="640" cy="33" r="15" fill="#2f8fd8"/><circle cx="640" cy="33" r="6" fill="#fff"/>' + T(664, 42, 24, '#e9eef2', 'Setup'));
+    o.push('<rect x="752" y="10" width="226" height="46" rx="23" fill="#e04a68"/><line x1="900" y1="10" x2="900" y2="56" stroke="#b23752" stroke-width="2"/>' +
+      '<g fill="#fff"><rect x="770" y="22" width="18" height="4"/><rect x="770" y="30" width="18" height="4"/><rect x="770" y="38" width="18" height="4"/></g>' +
+      T(796, 42, 23, '#fff', 'Memory') + '<rect x="925" y="22" width="30" height="22" rx="4" fill="none" stroke="#fff" stroke-width="3"/><circle cx="940" cy="33" r="6" fill="#fff"/>');
+    o.push('<path d="M14 76 h230 l26 34 h-256z" fill="' + c.ribbon + '"/>' + T(128, 101, 21, c.rtxt, 'Shot Count', mid));
+    o.push('<path d="M756 76 h230 v34 h-256z" fill="' + c.ribbon + '"/>' + T(872, 101, 21, c.rtxt, 'Spot Size', mid));
+    o.push(T(80, 160, 38, c.ink, '0', mid) + '<line x1="150" y1="118" x2="150" y2="180" stroke="' + c.ring + '"/>' +
+      T(205, 148, 30, c.acc, '⟳', mid) + T(205, 172, 15, c.acc, 'Reset', mid));
+    o.push(T(860, 160, 40, c.ink, x(s.spot), mid) + T(930, 160, 18, c.ink, 'mm', bold));
+    function dial(cx, cy, r, lab, val, unit, frac, vs) {
+      o.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + 14) + '" fill="none" stroke="' + c.ring + '" stroke-width="2"/>' +
+        '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + c.panel + '" stroke="' + c.ring + '" stroke-width="2"/>');
+      if (frac > 0.03) {
+        const a0 = 225 * Math.PI / 180, a1 = a0 - 270 * frac * Math.PI / 180, R = r - 6;
+        const p = (a) => (cx + R * Math.cos(a)).toFixed(1) + ' ' + (cy - R * Math.sin(a)).toFixed(1);
+        const [ex, ey] = p(a1).split(' ');
+        o.push('<path d="M' + p(a0) + ' A' + R + ' ' + R + ' 0 ' + (frac * 270 > 180 ? 1 : 0) + ' 1 ' + p(a1) + '" fill="none" stroke="' + c.acc + '" stroke-width="4" stroke-linecap="round"/>' +
+          '<circle cx="' + ex + '" cy="' + ey + '" r="5" fill="' + c.ink + '"/>');
+      }
+      o.push(T(cx, Math.round(cy - r * 0.48), r > 130 ? 26 : 22, c.acc, lab, mid));
+      o.push(T(cx, Math.round(cy + vs * 0.3), vs, c.ink, x(val), mid + bold));
+      if (unit) o.push(T(cx, Math.round(cy + vs * 0.3 + 32), 19, c.ink, unit, mid + bold));
+      const mx = r * 0.78, my = Math.round(cy + r * 0.5);
+      o.push(T(cx - mx, my, 12, c.dim, 'MIN', mid + bold) + T(cx + mx, my, 12, c.dim, 'MAX', mid + bold));
+      const ay = cy + r * 0.72;
+      o.push('<line x1="' + (cx - r * 0.5) + '" y1="' + (ay - 22) + '" x2="' + (cx + r * 0.5) + '" y2="' + (ay - 22) + '" stroke="' + c.ring + '"/>');
+      [[cx - 38, -1], [cx + 38, 1]].forEach(([sx, d]) => o.push('<path d="M' + (sx - d * 8) + ' ' + (ay - 14) + ' l' + (d * 16) + ' 16 l' + (-d * 16) + ' 16" fill="none" stroke="' + c.acc + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'));
+    }
+    const single = String(s.rate) === 'Single';
+    dial(178, 385, 112, 'Pulse Width', s.pw, 'ms', 0.12, 62);
+    dial(500, 330, 150, 'Fluence', s.fl, 'J/cm²', 0.35, 80);
+    dial(822, 385, 112, 'Pulse Rate', s.rate, single ? '' : 'Hz', single ? 0 : 0.25, single ? 52 : 62);
+    o.push('<rect x="20" y="460" width="104" height="38" rx="19" fill="' + c.ribbon + '"/>' + T(72, 485, 17, c.rtxt, 'C-Toning', mid));
+    o.push('<rect x="340" y="510" width="320" height="58" rx="29" fill="none" stroke="' + c.ring + '" stroke-width="2"/>' + T(500, 504, 17, c.ink, 'Skin Temp', mid) +
+      '<rect x="356" y="520" width="216" height="38" rx="19" fill="' + c.panel + '"/>' + T(464, 546, 18, c.dim, '33   38   41   45', mid) +
+      '<circle cx="612" cy="539" r="11" fill="none" stroke="' + c.dim + '" stroke-width="3"/>');
+    o.push('<rect x="60" y="592" width="220" height="48" rx="24" fill="none" stroke="' + c.ring + '" stroke-width="2"/><circle cx="88" cy="616" r="16" fill="none" stroke="' + c.acc + '" stroke-width="2"/>' + T(150, 623, 18, c.ink, 'Switch', mid));
+    o.push('<rect x="310" y="588" width="370" height="56" rx="10" fill="' + c.panel + '" stroke="' + c.ring + '"/><rect x="310" y="588" width="70" height="56" rx="10" fill="#3b9be0"/>');
+    if (s.icd) {
+      [['Pre', s.icd.pre], ['Delay', s.icd.delay], ['Post', s.icd.post]].forEach(([l, v], i) => {
+        const X = 392 + i * 68;
+        o.push(T(X + 20, 606, 14, c.ink, l, mid) + T(X + 8, 634, 22, c.ink, x(v), mid) + T(X + 34, 634, 12, c.acc, 'ms', mid));
+      });
+    }
+    o.push('<rect x="600" y="588" width="80" height="56" rx="10" fill="#3b9be0"/>' + T(640, 622, 16, '#fff', 'ICD', mid));
+    o.push('<rect x="740" y="592" width="220" height="48" rx="24" fill="none" stroke="' + c.ring + '" stroke-width="2"/>' + T(770, 624, 24, c.dim, '−') +
+      T(850, 612, 15, c.ink, 'Aiming', mid) + T(850, 630, 15, c.ink, 'Beam', mid) + T(920, 624, 24, c.dim, '+'));
+    o.push(T(500, 672, 34, c.acc, 'STANDBY', mid) + T(500, 694, 15, c.ink, 'Check the parameters before pressing STANDBY button.', mid));
+    return o.join('') + '</svg>';
+  }
+
   const api = {
     parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, combineScored, extractVersionsScored, allFound, lampCountsFromWords, mergeOcr,
     conditions, visibleSteps, lampFlags, toCount,
-    buildValues, renderLines, summaryCards, missingLabel, lineFlags, cityFromGeocode,
+    buildValues, renderLines, summaryCards, missingLabel, lineFlags, cityFromGeocode, settingsSvg, guiConfirmStepId,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityLogic = api;

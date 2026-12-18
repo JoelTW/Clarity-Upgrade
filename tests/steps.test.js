@@ -48,3 +48,71 @@ test('lampFlags fires at or over the threshold', () => {
 test('lamp threshold is 900,000 pulses on both lamps', () => {
   assert.deepEqual(CONFIG.lampThresholds, { l1064: 900000, l755: 900000 });
 });
+
+// ---- step pictures ----
+const fs = require('node:fs');
+const path = require('node:path');
+const SRC = path.join(__dirname, '..', 'src');
+const allItems = CONFIG.steps.flatMap((s) => s.items.map((i) => ({ ...i, step: s.id })));
+const textOf = (id) => CONFIG.steps.find((s) => s.id === id).items.map((i) => i.text || '').join(' ');
+
+test('every step picture exists and is cached for offline', () => {
+  const sw = fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8');
+  const imgs = allItems.filter((i) => i.img).map((i) => i.img);
+  assert.ok(imgs.length >= 20);
+  for (const img of imgs) {
+    assert.ok(fs.existsSync(path.join(SRC, img)), img + ' missing');
+    assert.ok(sw.includes("'" + img + "'"), img + ' not in sw.js');
+    assert.notEqual(img, 'img/placeholder.svg');
+  }
+});
+
+test('step pictures carry no device identity', () => {
+  const dir = path.join(SRC, 'img', 'steps');
+  for (const f of fs.readdirSync(dir)) {
+    const svg = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.ok(!/Device (Name|ID)\s*:\s*[A-Z0-9]/.test(svg) && !/HB104/.test(svg), f);
+  }
+});
+
+test('pulse width replace prompt says Yes to All', () => {
+  assert.match(textOf('pulsewidth'), /Yes to All/);
+});
+
+test('GUI step goes through the software package folder', () => {
+  assert.match(textOf('gui'), /TA260308W-01 Software Package/);
+  assert.match(textOf('gui'), /GUI v1\.13 Folder/);
+});
+
+test('version check still opens with the boot question', () => {
+  assert.equal(CONFIG.steps[0].items[0].key, 'bootOk');
+});
+
+test('settings items use the spec values', () => {
+  const items = (id) => CONFIG.steps.find((s) => s.id === id).items;
+  const after = (id, re) => { const it = items(id); const k = it.findIndex((i) => re.test(i.text || '')); return it[k + 1]; };
+  assert.deepEqual(after('icd', /^Set wavelength 1064nm/),
+    { type: 'settings', wl: '1064', pw: '0.50', fl: '90', rate: 'Single', spot: '3', icd: { pre: '5', delay: '5', post: '5' } });
+  assert.deepEqual(after('fluence', /select YAG 1064nm/), { type: 'settings', wl: '1064', pw: '40', fl: '50', rate: '0.5', spot: '15' });
+  assert.deepEqual(after('fluence', /Long-press the 755nm icon/), { type: 'settings', wl: '755', pw: '40', fl: '34', rate: '0.5', spot: '15' });
+  const tables = items('verify').filter((i) => i.type === 'table');
+  assert.deepEqual(tables.map((t) => [t.wl, t.spot]), [['1064', '18'], ['755', '18']]);
+});
+
+test('GUI 1.13 confirmation lands on the first service-mode step after the restart', () => {
+  const { guiConfirmStepId } = require('../src/logic.js');
+  const low = { ...allOk, gui: '1.11' };
+  assert.equal(guiConfirmStepId(CONFIG, { versions: allOk, uses134A: true }), null);
+  assert.equal(guiConfirmStepId(CONFIG, { versions: low, uses134A: true }), 'icd');
+  assert.equal(guiConfirmStepId(CONFIG, { versions: low, uses134A: false }), 'pulsewidth');
+  assert.equal(guiConfirmStepId(CONFIG, { versions: low, uses134A: null }), 'pulsewidth');
+  assert.equal(CONFIG.steps.find((s) => s.id === 'gui').capture, undefined);
+});
+
+test('GUI confirmation sits next to the service-mode lines', () => {
+  const items = (id) => CONFIG.steps.find((s) => s.id === id).items;
+  assert.equal(items('pulsewidth')[0].type, 'guiConfirm');
+  const icd = items('icd'); const k = icd.findIndex((i) => i.type === 'guiConfirm');
+  assert.match(icd[k - 1].text, /Go into Service Mode/);
+  assert.equal(icd[k].showIf, 'uses134A');
+});

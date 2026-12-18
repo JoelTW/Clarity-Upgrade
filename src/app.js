@@ -218,11 +218,24 @@
         '<textarea id="cm-' + item.key + '" data-field="comment-' + item.key + '">' + esc(state.comments[item.key]) + '</textarea></div>' : '') +
       '</section>';
   }
+  // Tapping a row (or its number button) shows that row on the treatment screen.
   function tableHtml(item) {
-    return '<section class="card"><h2>' + esc(item.title) + '</h2><p class="muted">' + esc(item.setup) + '</p>' +
+    const rowBtn = (r, k) => {
+      if (!item.wl) return String(k + 1);
+      const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(L.settingsSvg({ wl: item.wl, spot: item.spot, pw: r[0], fl: r[1], rate: r[2] }));
+      return '<button type="button" class="row-btn" data-view="' + esc(src) + '" data-cap="' + esc(item.title + ' row ' + (k + 1)) + '"' +
+        ' aria-label="Show row ' + (k + 1) + ' on the treatment screen">' + (k + 1) + '</button>';
+    };
+    return '<section class="card"><h2>' + esc(item.title) + '</h2><p class="muted">' + esc(item.setup) + (item.wl ? ' Tap a row to see it on the treatment screen.' : '') + '</p>' +
       '<table class="ref-table"><thead><tr><th>#</th>' + item.columns.map((c) => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' +
-      item.rows.map((r, k) => '<tr><td>' + (k + 1) + '</td>' + r.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') +
+      item.rows.map((r, k) => '<tr' + (item.wl ? ' data-row="' + k + '"' : '') + '><td>' + rowBtn(r, k) + '</td>' + r.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') +
       '</tbody></table></section>';
+  }
+  function settingsHtml(item) {
+    const label = 'Treatment screen: ' + (item.wl === '1064' ? 'YAG 1064 nm' : 'Alex 755 nm') + ', pulse width ' + item.pw + ' ms, fluence ' + item.fl +
+      ' J/cm², pulse rate ' + item.rate + (item.rate === 'Single' ? '' : ' Hz') + ', spot size ' + item.spot + ' mm' +
+      (item.icd ? ', ICD pre ' + item.icd.pre + ', delay ' + item.icd.delay + ', post ' + item.icd.post + ' ms' : '') + '.';
+    return '<section class="card settings-card"><div role="img" aria-label="' + esc(label) + '">' + L.settingsSvg(item) + '</div></section>';
   }
   function instructionHtml(item, n) {
     const img = item.img ? esc(item.img) : '';
@@ -240,7 +253,7 @@
     for (const it of step.items) {
       if (it.type === 'tick') { run.push(instructionHtml(it, ++n)); continue; }
       flush();
-      html += it.type === 'question' ? questionHtml(it) : it.type === 'check' ? checkHtml(it) : it.type === 'table' ? tableHtml(it) : '';
+      html += it.type === 'question' ? questionHtml(it) : it.type === 'check' ? checkHtml(it) : it.type === 'table' ? tableHtml(it) : it.type === 'settings' ? settingsHtml(it) : it.type === 'guiConfirm' && step.id === L.guiConfirmStepId(CONFIG, state) ? afterBody('gui') : '';
     }
     flush();
     return '<div class="items">' + html + '</div>';
@@ -367,7 +380,6 @@
     else {
       body += itemsBody(step);
       if (step.capture === 'after:fw') body += afterBody('fw');
-      if (step.capture === 'after:gui') body += afterBody('gui');
     }
     $('main').innerHTML = body;
     if (step.capture === 'summary') sizeNotes();
@@ -615,7 +627,8 @@
   });
 
   $('main').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
+    const row = e.target.closest('tr[data-row]');
+    const b = e.target.closest('button') || (row && row.querySelector('button'));
     if (!b) return;
     if (b.dataset.answer) {
       state[b.dataset.answer] = b.dataset.value === 'yes';
