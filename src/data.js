@@ -77,6 +77,7 @@
           { type: 'tick', text: 'In User Mode, press the ICD spray icon. Set Pre, Delay and Post to 5 ms each, and turn the ICD off.' },
           { type: 'question', key: 'uses134A', text: 'Is the customer still using the 134A canister (red cap)? No means 1234EZ.' },
           { type: 'tick', showIf: 'uses134A', text: 'Go into Service Mode, then the "device set" tab.' },
+          { type: 'guiConfirm', showIf: 'uses134A' },
           { type: 'tick', showIf: 'uses134A', text: 'In the options box on the right, check "Enable ICD Gas Type setting".' },
           { type: 'tick', showIf: 'uses134A', text: 'In ICD Can Setup, select 134 A and make sure "amount" is 360.' },
           { type: 'tick', showIf: 'uses134A', text: 'Uncheck "Enable ICD Gas Type setting" and press the red Save button.' },
@@ -91,6 +92,7 @@
       {
         id: 'pulsewidth', title: 'Pulse width file setup',
         items: [
+          { type: 'guiConfirm' },
           { type: 'tick', text: 'In service mode, press "Quit" to reach the system folder menu.', img: 'img/steps/system-menu-quit.svg' },
           { type: 'tick', text: 'Open Hard Disk, then TA260308W-01 Software Package, then 755-1064 Pulse Width Folder.', img: 'img/steps/explorer-package-pulse.svg' },
           { type: 'tick', text: 'Press Edit, then Select All.', img: 'img/steps/explorer-pulse-selectall.svg' },

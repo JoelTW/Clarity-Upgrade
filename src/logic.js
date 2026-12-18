@@ -287,7 +287,7 @@
     sys_final: 'ML System FW version (after upgrade, at or above minimum)',
     mfc_final: 'ML16 MFC FW version (after upgrade, at or above minimum)',
     hp_final: 'ML16 Handpiece FW version (after upgrade, at or above minimum)',
-    gui_final: 'ML GUI version (after upgrade, at or above minimum)',
+    gui_final: 'ML GUI version (after upgrade: confirm it on the ICD step if 134A, otherwise on Pulse width file setup)',
     update_summary: 'All four versions on the Version check step',
     gui_found: 'ML GUI version (Version check step)',
     sys_found: 'ML System FW version (Version check step)',
@@ -327,10 +327,11 @@
 
   // The new GUI version only shows after a restart, so its confirmation sits on
   // the first step that sends the tech back into service mode after the
-  // password setup: the ICD step for 134A customers, otherwise the fluence check.
+  // password setup: the ICD step for 134A customers, otherwise Pulse width.
+  // data.js places the card with a { type: 'guiConfirm' } item.
   function guiConfirmStepId(config, state) {
     if (!conditions(config, state).guiLow) return null;
-    return state.uses134A === true ? 'icd' : 'fluence';
+    return state.uses134A === true ? 'icd' : 'pulsewidth';
   }
 
   // ---------- treatment screen ----------

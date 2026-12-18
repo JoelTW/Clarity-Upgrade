@@ -104,7 +104,15 @@ test('GUI 1.13 confirmation lands on the first service-mode step after the resta
   const low = { ...allOk, gui: '1.11' };
   assert.equal(guiConfirmStepId(CONFIG, { versions: allOk, uses134A: true }), null);
   assert.equal(guiConfirmStepId(CONFIG, { versions: low, uses134A: true }), 'icd');
-  assert.equal(guiConfirmStepId(CONFIG, { versions: low, uses134A: false }), 'fluence');
-  assert.equal(guiConfirmStepId(CONFIG, { versions: low, uses134A: null }), 'fluence');
+  assert.equal(guiConfirmStepId(CONFIG, { versions: low, uses134A: false }), 'pulsewidth');
+  assert.equal(guiConfirmStepId(CONFIG, { versions: low, uses134A: null }), 'pulsewidth');
   assert.equal(CONFIG.steps.find((s) => s.id === 'gui').capture, undefined);
+});
+
+test('GUI confirmation sits next to the service-mode lines', () => {
+  const items = (id) => CONFIG.steps.find((s) => s.id === id).items;
+  assert.equal(items('pulsewidth')[0].type, 'guiConfirm');
+  const icd = items('icd'); const k = icd.findIndex((i) => i.type === 'guiConfirm');
+  assert.match(icd[k - 1].text, /Go into Service Mode/);
+  assert.equal(icd[k].showIf, 'uses134A');
 });

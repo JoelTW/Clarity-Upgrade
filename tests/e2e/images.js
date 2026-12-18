@@ -37,8 +37,9 @@ const sections = {
     check('on ICD after 134A Yes', (await has(page)) === 1);
     await page.click('#uses134A-no');
     check('gone again after No', (await has(page)) === 0);
-    await page.click('#nextBtn'); await page.click('#nextBtn'); // pulse width, fluence
-    check('on the fluence check for 1234EZ', (await page.textContent('h1')).trim() === 'High fluence pop-up check' && (await has(page)) === 1);
+    await page.click('#nextBtn'); // pulse width
+    check('on Pulse width (first system-menu visit) for 1234EZ', (await page.textContent('h1')).trim() === 'Pulse width file setup' && (await has(page)) === 1);
+    check('card comes before the Quit line', await page.evaluate(() => { const c = document.querySelector('[data-confirm=gui]'); const q = [...document.querySelectorAll('.step-text')].find((e) => /Quit/.test(e.textContent)); return !!(c.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING); }));
     await page.check('[data-confirm=gui]');
     const after = await page.evaluate(() => JSON.parse(localStorage.getItem('clarity2.jobs.v1'))[0].state.after.gui);
     check('ticking records GUI 1.13', after === '1.13', after);

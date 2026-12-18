@@ -253,7 +253,7 @@
     for (const it of step.items) {
       if (it.type === 'tick') { run.push(instructionHtml(it, ++n)); continue; }
       flush();
-      html += it.type === 'question' ? questionHtml(it) : it.type === 'check' ? checkHtml(it) : it.type === 'table' ? tableHtml(it) : it.type === 'settings' ? settingsHtml(it) : '';
+      html += it.type === 'question' ? questionHtml(it) : it.type === 'check' ? checkHtml(it) : it.type === 'table' ? tableHtml(it) : it.type === 'settings' ? settingsHtml(it) : it.type === 'guiConfirm' && step.id === L.guiConfirmStepId(CONFIG, state) ? afterBody('gui') : '';
     }
     flush();
     return '<div class="items">' + html + '</div>';
@@ -381,7 +381,6 @@
       body += itemsBody(step);
       if (step.capture === 'after:fw') body += afterBody('fw');
     }
-    if (step.id === L.guiConfirmStepId(CONFIG, state)) body += afterBody('gui');
     $('main').innerHTML = body;
     if (step.capture === 'summary') sizeNotes();
     if (step.capture === 'versions') {
