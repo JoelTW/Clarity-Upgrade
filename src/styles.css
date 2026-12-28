@@ -77,6 +77,7 @@ textarea{resize:vertical;min-height:92px}
 .pill.info{background:var(--blue-bg);color:var(--blue)}
 .pill .icon,.badge svg{width:13px;height:13px}
 .notice,.callout{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--amber-line);background:var(--amber-bg);color:var(--amber);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45}
+.notice+.notice{margin-top:10px}
 .notice strong{display:block;margin-bottom:2px}
 .notice.red{border-color:var(--red-line);background:var(--red-bg);color:var(--red)}
 .notice .icon{margin-top:1px}
