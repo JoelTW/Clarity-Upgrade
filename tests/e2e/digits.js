@@ -19,9 +19,18 @@ const [base, shots] = process.argv.slice(2);
     await page.fill('#v-gui', '1.2');
     check(label + ': badge asks for both digits', await text('#b-v-gui'), 'Both digits');
     check(label + ': row names the two readings', await text('#m-v-gui'), 'Enter 1.20 or 1.02');
-    check(label + ': not flagged for an upgrade', await text('#callout'), '');
+    check(label + ': notice says what to enter', await text('#callout'), 'Enter both digits for ML GUI1.2 could mean 1.20 or 1.02. The next steps depend on it.');
     check(label + ': page is not widened', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     if (shots) await page.screenshot({ path: shots + '/digits-' + label + '.png' });
+    await page.click('#nextBtn');
+    check(label + ': Next stays on Version check', await text('#stepCount'), 'Step 1 of 8');
+    check(label + ': Next puts the cursor in the unclear version', await page.evaluate(() => document.activeElement.id), 'v-gui');
+    // A draft saved on a later step before this check existed.
+    await page.evaluate(() => {
+      const jobs = JSON.parse(localStorage.getItem('clarity2.jobs.v1'));
+      jobs[0].state.step = 'summary';
+      localStorage.setItem('clarity2.jobs.v1', JSON.stringify(jobs));
+    });
     await page.reload();
     if (await page.locator('.job-open').count()) await page.locator('.job-open').first().click();
     check(label + ': still asks when the job is reopened', await text('#m-v-gui'), 'Enter 1.20 or 1.02');
@@ -30,6 +39,8 @@ const [base, shots] = process.argv.slice(2);
     check(label + ': minimum shows again', await text('#m-v-gui'), 'min 1.13');
     await page.fill('#v-gui', '1.02');
     check(label + ': 1.02 needs an upgrade', await text('#b-v-gui'), 'Upgrade');
+    await page.click('#nextBtn');
+    check(label + ': Next works once both digits are in', (await text('#stepCount')).startsWith('Step 2'), true);
     await page.close();
   }
   await browser.close();

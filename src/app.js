@@ -90,8 +90,16 @@
   }
 
   const steps = () => L.visibleSteps(CONFIG, state);
+  // Components whose version was typed with one digit after the dot.
+  function unclear() {
+    const status = L.checkVersions(state.versions, CONFIG.components);
+    return CONFIG.components.filter((c) => status[c.id] === 'digits');
+  }
   function current() {
     const list = steps();
+    // Which upgrade steps apply isn't known until every version is clear, so a
+    // job can't be past the first step (Version check) before then.
+    if (unclear().length) state.step = list[0].id;
     let i = list.findIndex((s) => s.id === state.step);
     if (i < 0) { i = 0; state.step = list[0].id; }
     return { list, i, step: list[i] };
@@ -134,8 +142,8 @@
     const photo = prefix === 'v-' && state.fromPhoto.includes(c.id);
     return '<div class="vrow">' +
       '<div class="vlabel"><label for="' + id + '">' + esc(c.label) + '</label>' +
-      '<span class="muted"><span id="m-' + id + '" role="status">' + esc(versionHint(c, value)) + '</span>' + (photo ? ' · ' + photoTag(c.id) : '') + '</span></div>' +
-      '<input type="text" inputmode="decimal" autocomplete="off" class="vinput" id="' + id + '" data-field="' + prefix + c.id + '" value="' + esc(value) + '">' +
+      '<span class="muted"><span id="m-' + id + '">' + esc(versionHint(c, value)) + '</span>' + (photo ? ' · ' + photoTag(c.id) : '') + '</span></div>' +
+      '<input type="text" inputmode="decimal" autocomplete="off" class="vinput" id="' + id + '" aria-describedby="m-' + id + '" data-field="' + prefix + c.id + '" value="' + esc(value) + '">' +
       '<div class="badge-slot" id="b-' + id + '">' + badgeHtml(status) + '</div></div>';
   }
 
@@ -179,8 +187,11 @@
   function calloutHtml() {
     const status = L.checkVersions(state.versions, CONFIG.components);
     const low = CONFIG.components.filter((c) => status[c.id] === 'low').map((c) => c.label);
-    if (!low.length) return '';
-    return '<div class="notice" role="status"><div><strong>' + low.length + (low.length > 1 ? ' components require' : ' component requires') + ' an upgrade</strong>' +
+    const ask = unclear();
+    const askHtml = ask.length ? '<div class="notice" role="status"><div><strong>Enter both digits for ' + esc(ask.map((c) => c.label).join(' and ')) + '</strong>' +
+      ask.map((c) => esc(state.versions[c.id].trim() + ' could mean ' + L.bothDigits(state.versions[c.id]).join(' or ') + '.')).join(' ') + ' The next steps depend on it.</div></div>' : '';
+    if (!low.length) return askHtml;
+    return askHtml + '<div class="notice" role="status"><div><strong>' + low.length + (low.length > 1 ? ' components require' : ' component requires') + ' an upgrade</strong>' +
       esc(low.join(' and ')) + (low.length > 1 ? ' are' : ' is') + ' below minimum. ' +
       (low.length > 1 ? 'Their upgrade steps have' : 'Its upgrade step has') + ' been added.</div></div>';
   }
@@ -405,6 +416,8 @@
   }
 
   function go(delta) {
+    const ask = unclear();
+    if (ask.length) { $('v-' + ask[0].id).focus(); return; }
     const { list, i } = current();
     const j = Math.max(0, Math.min(list.length - 1, i + delta));
     state.step = list[j].id;

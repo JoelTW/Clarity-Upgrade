@@ -60,3 +60,8 @@ test('bothDigits lists what a one-digit version could mean', () => {
 test('bothDigits is null when nothing is ambiguous', () => {
   for (const v of ['1.20', '1.02', '1.13.2', '1.', '', 'abc', undefined]) assert.equal(bothDigits(v), null);
 });
+
+// The after-upgrade tick box records the minimum itself, so it must be gradable.
+test('every configured minimum has both digits', () => {
+  for (const c of require('../src/data.js').components) assert.equal(bothDigits(c.min), null, c.id);
+});
