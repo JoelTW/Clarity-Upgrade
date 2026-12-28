@@ -208,3 +208,10 @@ test('a lamp count read from the photo blocks the notes until the tech confirms 
   assert.match(require('../src/logic.js').missingLabel('l1064'), /confirm/i);
   assert.equal(card(job({ lamps: { l1064: '886840', l755: '712190' }, lampsToCheck: [] }), 'feResolution').blocked, false);
 });
+
+test('a one-digit version holds the notes back until both digits are typed', () => {
+  const versions = { sys: '1.08', mfc: '1.04', hp: '1.05', gui: '1.2' };
+  assert.equal(card(job({ versions }), 'feUpdate').blocked, true);
+  assert.equal(card(job({ versions }), 'assetRevision').blocked, true);
+  assert.equal(card(job({ versions: { ...versions, gui: '1.20' } }), 'feUpdate').blocked, false);
+});

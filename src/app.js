@@ -101,8 +101,15 @@
   function badgeHtml(status) {
     if (status === 'ok') return '<span class="badge ok">' + ICON.ok + 'Current</span>';
     if (status === 'low') return '<span class="badge low">' + ICON.up + 'Upgrade</span>';
+    if (status === 'digits') return '<span class="badge low">Both digits</span>';
     if (status === 'invalid') return '<span class="badge invalid">Check value</span>';
     return '';
+  }
+
+  // Under a version's name: its minimum, or what to type when "1.2" is unclear.
+  function versionHint(c, value) {
+    const readings = L.bothDigits(value);
+    return readings ? 'Enter ' + readings.join(' or ') : 'min ' + c.min;
   }
 
   // Every value read from a photo asks for a check; a low reader score asks louder.
@@ -127,7 +134,7 @@
     const photo = prefix === 'v-' && state.fromPhoto.includes(c.id);
     return '<div class="vrow">' +
       '<div class="vlabel"><label for="' + id + '">' + esc(c.label) + '</label>' +
-      '<span class="muted">min ' + esc(c.min) + (photo ? ' · ' + photoTag(c.id) : '') + '</span></div>' +
+      '<span class="muted"><span id="m-' + id + '" role="status">' + esc(versionHint(c, value)) + '</span>' + (photo ? ' · ' + photoTag(c.id) : '') + '</span></div>' +
       '<input type="text" inputmode="decimal" autocomplete="off" class="vinput" id="' + id + '" data-field="' + prefix + c.id + '" value="' + esc(value) + '">' +
       '<div class="badge-slot" id="b-' + id + '">' + badgeHtml(status) + '</div></div>';
   }
@@ -413,6 +420,7 @@
     const as = L.checkVersions(state.after, CONFIG.components);
     for (const c of CONFIG.components) {
       if ($('b-v-' + c.id)) $('b-v-' + c.id).innerHTML = badgeHtml(vs[c.id]);
+      if ($('m-v-' + c.id)) $('m-v-' + c.id).textContent = versionHint(c, state.versions[c.id]);
       if ($('b-a-' + c.id)) $('b-a-' + c.id).innerHTML = badgeHtml(as[c.id]);
     }
     if ($('callout')) $('callout').innerHTML = calloutHtml();
