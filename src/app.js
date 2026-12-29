@@ -90,16 +90,17 @@
   }
 
   const steps = () => L.visibleSteps(CONFIG, state);
-  // Components whose version was typed with one digit after the dot.
-  function unclear() {
+  // Components without a usable version yet: blank, unreadable, or one digit
+  // after the dot.
+  function unfilled() {
     const status = L.checkVersions(state.versions, CONFIG.components);
-    return CONFIG.components.filter((c) => status[c.id] === 'digits');
+    return CONFIG.components.filter((c) => status[c.id] !== 'ok' && status[c.id] !== 'low');
   }
   function current() {
     const list = steps();
-    // Which upgrade steps apply isn't known until every version is clear, so a
+    // Which upgrade steps apply isn't known until every version is filled in, so a
     // job can't be past the first step (Version check) before then.
-    if (unclear().length) state.step = list[0].id;
+    if (unfilled().length) state.step = list[0].id;
     let i = list.findIndex((s) => s.id === state.step);
     if (i < 0) { i = 0; state.step = list[0].id; }
     return { list, i, step: list[i] };
@@ -168,7 +169,7 @@
   function versionsBody() {
     const status = L.checkVersions(state.versions, CONFIG.components);
     const ocr = ocrOk === false ? ' hidden' : '';
-    return '<section class="card"><h2>Versions</h2>' +
+    return '<section class="card" id="versionsCard"><h2>Versions</h2><p class="hold" id="versionsHold" tabindex="-1" hidden></p>' +
       '<div class="capture-box"' + ocr + '><div id="captureHead">' + captureHead() + '</div>' +
       '<div class="capture-actions">' +
       '<label class="btn primary" for="scanFile" id="scanLabel">' + ICON.cam + (photos[job.id] ? 'Retake photo' : 'Take photo') + '</label>' +
@@ -187,11 +188,8 @@
   function calloutHtml() {
     const status = L.checkVersions(state.versions, CONFIG.components);
     const low = CONFIG.components.filter((c) => status[c.id] === 'low').map((c) => c.label);
-    const ask = unclear();
-    const askHtml = ask.length ? '<div class="notice" role="status"><div><strong>Enter both digits for ' + esc(ask.map((c) => c.label).join(' and ')) + '</strong>' +
-      ask.map((c) => esc(state.versions[c.id].trim() + ' could mean ' + L.bothDigits(state.versions[c.id]).join(' or ') + '.')).join(' ') + ' The next steps depend on it.</div></div>' : '';
-    if (!low.length) return askHtml;
-    return askHtml + '<div class="notice" role="status"><div><strong>' + low.length + (low.length > 1 ? ' components require' : ' component requires') + ' an upgrade</strong>' +
+    if (!low.length) return '';
+    return '<div class="notice" role="status"><div><strong>' + low.length + (low.length > 1 ? ' components require' : ' component requires') + ' an upgrade</strong>' +
       esc(low.join(' and ')) + (low.length > 1 ? ' are' : ' is') + ' below minimum. ' +
       (low.length > 1 ? 'Their upgrade steps have' : 'Its upgrade step has') + ' been added.</div></div>';
   }
@@ -403,6 +401,7 @@
     if (step.capture === 'summary') sizeNotes();
     if (step.capture === 'versions') {
       $('callout').innerHTML = calloutHtml();
+      showHold();
       if (ocrOk === false) $('scanStatus').hidden = true;
       if (ocrOk && window.ClarityOCR.warmUp) window.ClarityOCR.warmUp();
     }
@@ -415,9 +414,30 @@
     if (focusId && $(focusId)) $(focusId).focus();
   }
 
+  // Next was tapped with versions still to fill in: the Versions card gets a
+  // colored border and a message, until they are all in.
+  let heldJob = null;
+  function showHold() {
+    const card = $('versionsCard');
+    if (!card) return;
+    const left = unfilled();
+    if (!left.length) heldJob = null;
+    const held = heldJob === job.id;
+    card.classList.toggle('held', held);
+    $('versionsHold').hidden = !held;
+    $('versionsHold').textContent = held ? 'To continue, fill in: ' + left.map((c) => c.label).join(', ') + '.' : '';
+    for (const c of CONFIG.components) $('v-' + c.id).setAttribute('aria-invalid', held && left.includes(c));
+  }
+  function holdOnVersions() {
+    heldJob = job.id;
+    showHold();
+    $('versionsHold').focus({ preventScroll: true });
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('versionsCard').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  }
+
   function go(delta) {
-    const ask = unclear();
-    if (ask.length) { $('v-' + ask[0].id).focus(); return; }
+    if (unfilled().length) { holdOnVersions(); return; }
     const { list, i } = current();
     const j = Math.max(0, Math.min(list.length - 1, i + delta));
     state.step = list[j].id;
@@ -437,6 +457,7 @@
       if ($('b-a-' + c.id)) $('b-a-' + c.id).innerHTML = badgeHtml(as[c.id]);
     }
     if ($('callout')) $('callout').innerHTML = calloutHtml();
+    showHold();
     const { list, i } = current();
     $('stepCount').textContent = 'Step ' + (i + 1) + ' of ' + list.length;
     $('barFill').style.width = Math.round(((i + 1) / list.length) * 100) + '%';
