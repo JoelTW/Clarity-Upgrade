@@ -28,7 +28,8 @@ cd src && python3 -m http.server 8765   # then open http://localhost:8765
 ```
 
 Browser walk-throughs (need Playwright + Chrome), each taking the base URL:
-`walk.js` (a full job, phone and laptop), `scan.js`, `offline.js` (reload and
+`walk.js` (a full job, phone and laptop), `digits.js` (1.2 asks for 1.20 or
+1.02), `scan.js`, `offline.js` (reload and
 scan offline), `bot.js` (bots are turned away), and `real.js <url> photos...`
 (scan real Service-screen photos; they are kept out of the repo because they
 show device ids).

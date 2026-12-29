@@ -21,7 +21,16 @@
     return 0;
   }
 
-  // -> { id: 'ok' | 'low' | 'invalid' | 'empty' }
+  // The screen shows two digits after the dot, so a typed "1.2" could mean 1.20
+  // or 1.02. Returns those readings, or null when nothing is ambiguous.
+  function bothDigits(s) {
+    const v = parseVersion(s);
+    if (!v || v.length !== 2 || !/[.,]\d$/.test(s.trim())) return null;
+    return Array.from(new Set([v[0] + '.' + v[1] + '0', v[0] + '.0' + v[1]]));
+  }
+
+  // -> { id: 'ok' | 'low' | 'digits' | 'invalid' | 'empty' }
+  // 'digits': one digit after the dot, so ask for both instead of grading it.
   function checkVersions(values, components) {
     const out = {};
     for (const c of components) {
@@ -29,6 +38,7 @@
       if (raw == null || String(raw).trim() === '') { out[c.id] = 'empty'; continue; }
       const v = parseVersion(String(raw));
       if (!v) { out[c.id] = 'invalid'; continue; }
+      if (bothDigits(String(raw))) { out[c.id] = 'digits'; continue; }
       out[c.id] = compareVersions(v, parseVersion(c.min)) < 0 ? 'low' : 'ok';
     }
     return out;
@@ -403,7 +413,7 @@
   }
 
   const api = {
-    parseVersion, compareVersions, checkVersions, extractVersions, extractLampCounts, combineReadings, combineScored, extractVersionsScored, allFound, lampCountsFromWords, mergeOcr,
+    parseVersion, compareVersions, checkVersions, bothDigits, extractVersions, extractLampCounts, combineReadings, combineScored, extractVersionsScored, allFound, lampCountsFromWords, mergeOcr,
     conditions, visibleSteps, lampFlags, toCount,
     buildValues, renderLines, summaryCards, missingLabel, lineFlags, cityFromGeocode, settingsSvg, guiConfirmStepId,
   };

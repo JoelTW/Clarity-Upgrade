@@ -90,8 +90,17 @@
   }
 
   const steps = () => L.visibleSteps(CONFIG, state);
+  // Components without a usable version yet: blank, unreadable, or one digit
+  // after the dot.
+  function unfilled() {
+    const status = L.checkVersions(state.versions, CONFIG.components);
+    return CONFIG.components.filter((c) => status[c.id] !== 'ok' && status[c.id] !== 'low');
+  }
   function current() {
     const list = steps();
+    // Which upgrade steps apply isn't known until every version is filled in, so a
+    // job can't be past the first step (Version check) before then.
+    if (unfilled().length) state.step = list[0].id;
     let i = list.findIndex((s) => s.id === state.step);
     if (i < 0) { i = 0; state.step = list[0].id; }
     return { list, i, step: list[i] };
@@ -101,8 +110,15 @@
   function badgeHtml(status) {
     if (status === 'ok') return '<span class="badge ok">' + ICON.ok + 'Current</span>';
     if (status === 'low') return '<span class="badge low">' + ICON.up + 'Upgrade</span>';
+    if (status === 'digits') return '<span class="badge low">Both digits</span>';
     if (status === 'invalid') return '<span class="badge invalid">Check value</span>';
     return '';
+  }
+
+  // Under a version's name: its minimum, or what to type when "1.2" is unclear.
+  function versionHint(c, value) {
+    const readings = L.bothDigits(value);
+    return readings ? 'Enter ' + readings.join(' or ') : 'min ' + c.min;
   }
 
   // Every value read from a photo asks for a check; a low reader score asks louder.
@@ -127,8 +143,8 @@
     const photo = prefix === 'v-' && state.fromPhoto.includes(c.id);
     return '<div class="vrow">' +
       '<div class="vlabel"><label for="' + id + '">' + esc(c.label) + '</label>' +
-      '<span class="muted">min ' + esc(c.min) + (photo ? ' · ' + photoTag(c.id) : '') + '</span></div>' +
-      '<input type="text" inputmode="decimal" autocomplete="off" class="vinput" id="' + id + '" data-field="' + prefix + c.id + '" value="' + esc(value) + '">' +
+      '<span class="muted"><span id="m-' + id + '">' + esc(versionHint(c, value)) + '</span>' + (photo ? ' · ' + photoTag(c.id) : '') + '</span></div>' +
+      '<input type="text" inputmode="decimal" autocomplete="off" class="vinput" id="' + id + '" aria-describedby="m-' + id + '" data-field="' + prefix + c.id + '" value="' + esc(value) + '">' +
       '<div class="badge-slot" id="b-' + id + '">' + badgeHtml(status) + '</div></div>';
   }
 
@@ -153,7 +169,7 @@
   function versionsBody() {
     const status = L.checkVersions(state.versions, CONFIG.components);
     const ocr = ocrOk === false ? ' hidden' : '';
-    return '<section class="card"><h2>Versions</h2>' +
+    return '<section class="card" id="versionsCard"><h2>Versions</h2><p class="hold" id="versionsHold" tabindex="-1" hidden></p>' +
       '<div class="capture-box"' + ocr + '><div id="captureHead">' + captureHead() + '</div>' +
       '<div class="capture-actions">' +
       '<label class="btn primary" for="scanFile" id="scanLabel">' + ICON.cam + (photos[job.id] ? 'Retake photo' : 'Take photo') + '</label>' +
@@ -385,6 +401,7 @@
     if (step.capture === 'summary') sizeNotes();
     if (step.capture === 'versions') {
       $('callout').innerHTML = calloutHtml();
+      showHold();
       if (ocrOk === false) $('scanStatus').hidden = true;
       if (ocrOk && window.ClarityOCR.warmUp) window.ClarityOCR.warmUp();
     }
@@ -397,7 +414,30 @@
     if (focusId && $(focusId)) $(focusId).focus();
   }
 
+  // Next was tapped with versions still to fill in: the Versions card gets a
+  // colored border and a message, until they are all in.
+  let heldJob = null;
+  function showHold() {
+    const card = $('versionsCard');
+    if (!card) return;
+    const left = unfilled();
+    if (!left.length) heldJob = null;
+    const held = heldJob === job.id;
+    card.classList.toggle('held', held);
+    $('versionsHold').hidden = !held;
+    $('versionsHold').textContent = held ? 'To continue, fill in: ' + left.map((c) => c.label).join(', ') + '.' : '';
+    for (const c of CONFIG.components) $('v-' + c.id).setAttribute('aria-invalid', held && left.includes(c));
+  }
+  function holdOnVersions() {
+    heldJob = job.id;
+    showHold();
+    $('versionsHold').focus({ preventScroll: true });
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('versionsCard').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  }
+
   function go(delta) {
+    if (unfilled().length) { holdOnVersions(); return; }
     const { list, i } = current();
     const j = Math.max(0, Math.min(list.length - 1, i + delta));
     state.step = list[j].id;
@@ -413,9 +453,11 @@
     const as = L.checkVersions(state.after, CONFIG.components);
     for (const c of CONFIG.components) {
       if ($('b-v-' + c.id)) $('b-v-' + c.id).innerHTML = badgeHtml(vs[c.id]);
+      if ($('m-v-' + c.id)) $('m-v-' + c.id).textContent = versionHint(c, state.versions[c.id]);
       if ($('b-a-' + c.id)) $('b-a-' + c.id).innerHTML = badgeHtml(as[c.id]);
     }
     if ($('callout')) $('callout').innerHTML = calloutHtml();
+    showHold();
     const { list, i } = current();
     $('stepCount').textContent = 'Step ' + (i + 1) + ' of ' + list.length;
     $('barFill').style.width = Math.round(((i + 1) / list.length) * 100) + '%';
