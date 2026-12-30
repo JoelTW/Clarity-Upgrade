@@ -31,3 +31,42 @@ test('a misread lamp count itself fills nothing', () => {
 test('the status-line numbers without commas are ignored', () => {
   assert.deepEqual(lampCountsFromWords(photo1.concat([{ text: '05', conf: 90 }])).values, { l1064: '886840', l755: '712190' });
 });
+
+const { showCount, typeCount } = require('../src/logic.js');
+
+test('showCount puts commas in a count, whether saved with or without them', () => {
+  assert.equal(showCount('923872'), '923,872');
+  assert.equal(showCount('923,872'), '923,872');
+  assert.equal(showCount('1234567'), '1,234,567');
+  assert.equal(showCount('999'), '999');
+  assert.equal(showCount(''), '');
+  assert.equal(showCount(undefined), '');
+});
+
+test('showCount leaves a saved value that is not a count as it was typed', () => {
+  assert.equal(showCount('88O,840'), '88O,840');
+});
+
+test('typeCount adds commas digit by digit and keeps the cursor at the end', () => {
+  let v = '';
+  const seen = [];
+  for (const d of '923872') { const r = typeCount(v + d, v.length + 1); v = r.value; seen.push(v); assert.equal(r.caret, v.length); }
+  assert.deepEqual(seen, ['9', '92', '923', '9,238', '92,387', '923,872']);
+});
+
+test('typeCount keeps the cursor by the same digit when editing in the middle', () => {
+  // 5 typed after the 9 in 923,872
+  assert.deepEqual(typeCount('9523,872', 2), { value: '9,523,872', caret: 3 });
+  // the 2 deleted from 923,872
+  assert.deepEqual(typeCount('93,872', 1), { value: '93,872', caret: 1 });
+  assert.deepEqual(typeCount('923,872', 0), { value: '923,872', caret: 0 });
+});
+
+test('typeCount drops anything that is not a digit', () => {
+  assert.deepEqual(typeCount('923a872', 4), { value: '923,872', caret: 3 });
+  assert.deepEqual(typeCount('abc', 3), { value: '', caret: 0 });
+});
+
+test('typeCount lets the Delete key move past a comma', () => {
+  assert.deepEqual(typeCount('923872', 3, true), { value: '923,872', caret: 4 });
+});

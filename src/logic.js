@@ -48,7 +48,9 @@
   // inside the token and repair them afterwards.
   // Versions on the Service screen always look like 1.05: one or two digits, a
   // dot, two digits. Anything else (881,908 or a split "1.0 5") is not a version.
-  const VERSION_TOKEN = /(?:^|[\s:=])[vV]?\s*([0-9lIO]{1,2}[.,][0-9lIO]{2})(?=$|[\s,;)])/;
+  // Some screens stick an "S0" to the version ("1.08S0"), which the reader often
+  // sees as "1.0850"; that ending is dropped. Not after a comma: that is a garbled count.
+  const VERSION_TOKEN = /(?:^|[\s:=])[vV]?\s*(?![0-9lIO]{1,2},[0-9lIO]{2}[sS5$])([0-9lIO]{1,2}[.,][0-9lIO]{2})(?:[sS5$][0-9lIO])?(?=$|[\s,;)])/;
   // Count rows share words like "System" with version rows; never read them as versions.
   const NOT_A_VERSION_LINE = /count|shot|reset/i;
 
@@ -200,6 +202,24 @@
 
   function clean(v) { return v == null ? '' : String(v).trim(); }
   function commas(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  // A saved lamp count for its box. Anything that isn't a count stays as it was
+  // typed, so a bad value is never tidied into a wrong number.
+  function showCount(v) {
+    return toCount(v) == null ? clean(v) : commas(String(v).replace(/[\s,]/g, ''));
+  }
+
+  // A lamp count box after a keystroke: digits only, with commas, and the cursor
+  // after the same digit as before. `forward` (the Delete key) steps past a comma
+  // the cursor stops at, or Delete would only ever remove that comma.
+  function typeCount(text, caret, forward) {
+    const value = commas(text.replace(/\D/g, ''));
+    let left = text.slice(0, caret).replace(/\D/g, '').length;
+    let pos = 0;
+    for (; left > 0; pos++) if (value[pos] !== ',') left--;
+    if (forward && value[pos] === ',') pos++;
+    return { value, caret: pos };
+  }
 
   // Pass/Fail results -> '' when all passed, ' Issue found: A: x; B: y.' when
   // some failed with comments, undefined (missing) when any is unanswered or a
@@ -415,7 +435,7 @@
 
   const api = {
     parseVersion, compareVersions, checkVersions, bothDigits, extractVersions, extractLampCounts, combineReadings, combineScored, extractVersionsScored, allFound, lampCountsFromWords, mergeOcr,
-    conditions, visibleSteps, lampFlags, toCount,
+    conditions, visibleSteps, lampFlags, toCount, showCount, typeCount,
     buildValues, renderLines, summaryCards, missingLabel, lineFlags, cityFromGeocode, settingsSvg, guiConfirmStepId,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

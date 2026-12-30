@@ -136,3 +136,32 @@ test('extractVersionsScored uses the score of the version word itself when words
     { text: 'ML16', conf: 90 }, { text: 'System', conf: 91 }, { text: 'FW', conf: 88 }, { text: 'Ver', conf: 92 }, { text: '1.06', conf: 96 }, { text: 'Check', conf: 20 }] }];
   assert.deepEqual(extractVersionsScored(lines, C.components), { found: { sys: '1.06' }, conf: { sys: 96 } });
 });
+
+// Joel's photo of 2026-12-30: the GUI row shows "1.08S0" with no space, and the
+// reader sees "1.0850" (or "S50" for the spaced MFC ending at a smaller size).
+test('extractVersions drops an "S0" ending stuck to the version', () => {
+  const lines = ['MLI6 GUI SW Ver 1.0850', 'ML16 System FW Ver 1.07', '~~ ML16 Power FW Ver 1.08 F',
+    'MLI6 MF.C. FW Ver 1.03 S50', '| ML16 Handpiece FW Ver 1.05'];
+  assert.deepEqual(extractVersions(lines.join('\n'), C.components), { gui: '1.08', sys: '1.07', mfc: '1.03', hp: '1.05' });
+  for (const v of ['1.08S0', '1.08s0', '1.08SO', '1.08$0', '1.085O']) {
+    assert.deepEqual(extractVersions('ML16 GUI SW Ver ' + v, C.components), { gui: '1.08' }, v);
+  }
+});
+
+test('extractVersions still leaves out a version followed by other stuck characters', () => {
+  for (const v of ['1.080', '1.0812', '1.08S', '1.08S00', '1.08X0', '881,908']) {
+    assert.deepEqual(extractVersions('ML16 GUI SW Ver ' + v, C.components), {}, v);
+  }
+});
+
+test('extractVersionsScored keeps the word score when the ending is stuck to the version', () => {
+  const lines = [{ text: 'MLI6 GUI SW Ver 1.0850', conf: 60, words: [{ text: 'Ver', conf: 94 }, { text: '1.0850', conf: 96 }] }];
+  assert.deepEqual(extractVersionsScored(lines, C.components), { found: { gui: '1.08' }, conf: { gui: 96 } });
+});
+
+test('a count row is never read as a version with a stuck ending', () => {
+  // The second and third rows have "Count" misread, so only the comma gives them away.
+  for (const t of ['ML16 System Count 1.0850', 'System Coumt (1064) 88,1950', 'System FW C0unt 12,34S0']) {
+    assert.deepEqual(extractVersions(t, C.components), {}, t);
+  }
+});
