@@ -18,6 +18,9 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      # Opens every image in the runner's own Chrome, so no browser download.
+      - run: npm install --global playwright@1.63.0
+      - run: npm run test:images
 
   deploy:
     needs: test
