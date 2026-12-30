@@ -5,18 +5,21 @@
 //   tick      a numbered guidance line, no checkbox (never logged)
 //   question  a Yes/No answer stored under `key` (logged)
 //   check     a Pass/Fail result stored under `key`; Fail needs a comment (logged)
+//   heading   a title above the next lines; `note` adds a line of text under it,
+//             `sub` puts it inside the next card
 //   table     a quick-reference settings table (never logged)
-// `showIf` names a condition from logic.js: fwLow, guiLow, uses134A.
+// `showIf` names a condition from logic.js: fwLow, guiLow, fwBackup, uses134A.
 // `img` is a path under img/ for a step photo.
 (function (root) {
   'use strict';
 
   const CONFIG = {
+    // `backup`: when this one is low, the setup files are saved before upgrading.
     components: [
       { id: 'gui', short: 'GUI', label: 'ML GUI', min: '1.13', match: ['gui'], pattern: /\bsw\s*ver\b|\bgu[il1|t]\b/, kind: 'gui' },
-      { id: 'sys', short: 'System', label: 'ML System FW', min: '1.08', match: ['system'], kind: 'fw' },
+      { id: 'sys', short: 'System', label: 'ML System FW', min: '1.08', match: ['system'], kind: 'fw', backup: true },
       { id: 'mfc', short: 'MFC', label: 'ML16 MFC FW', min: '1.04', match: ['mfc'], pattern: /\bm\s?[fe]\s?c/, kind: 'fw' },
-      { id: 'hp', short: 'Handpiece', label: 'ML16 Handpiece FW', min: '1.05', match: ['handpiece'], kind: 'fw' },
+      { id: 'hp', short: 'Handpiece', label: 'ML16 Handpiece FW', min: '1.05', match: ['handpiece'], kind: 'fw', backup: true },
     ],
 
     // Lamp counts at or over these add the lamp-change line to FE Resolution.
@@ -34,8 +37,27 @@
       },
       {
         id: 'firmware', title: 'Firmware upgrade', capture: 'after:fw', showIf: 'fwLow',
-        intro: 'Upgrade each component below. Then go back to the system page and confirm each one that now shows its new version.',
-        items: [],
+        items: [
+          { type: 'heading', showIf: 'fwBackup', text: 'Back up the setup files before upgrading',
+            note: 'The copies are only there in case something goes wrong.' },
+          { type: 'heading', sub: true, showIf: 'fwBackup', text: 'C.Setup, 755' },
+          { type: 'tick', showIf: 'fwBackup', text: 'Go to service mode, then the "C.Setup" tab.' },
+          { type: 'tick', showIf: 'fwBackup', text: 'Make sure the wavelength at the top shows w755. It starts there automatically.' },
+          { type: 'tick', showIf: 'fwBackup', text: 'In the "Cal B/D" row (bottom right), press "Read". Wait for the table to fill with numbers.', img: 'img/steps/csetup-755-read.svg' },
+          { type: 'tick', showIf: 'fwBackup', text: 'Press "To File" (top right).', img: 'img/steps/csetup-755-tofile.svg' },
+          { type: 'tick', showIf: 'fwBackup', text: 'In File Name, type 755_csetup_ and today\'s date, such as 755_csetup_20261230. Then press "OK" (top right).', img: 'img/steps/csetup-755-save.svg' },
+          { type: 'heading', sub: true, showIf: 'fwBackup', text: 'C.Setup, 1064' },
+          { type: 'tick', showIf: 'fwBackup', text: 'Change the wavelength at the top to w1064.', img: 'img/steps/csetup-1064-select.svg' },
+          { type: 'tick', showIf: 'fwBackup', text: 'Press "Read" and wait for the numbers, then press "To File".', img: 'img/steps/csetup-1064-read-tofile.svg' },
+          { type: 'tick', showIf: 'fwBackup', text: 'Name it 1064_csetup_ and today\'s date, such as 1064_csetup_20261230. Then press "OK".', img: 'img/steps/csetup-1064-save.svg' },
+          { type: 'heading', sub: true, showIf: 'fwBackup', text: 'H.Setup' },
+          { type: 'tick', showIf: 'fwBackup', text: 'Go to the "H.Setup" tab.' },
+          { type: 'tick', showIf: 'fwBackup', text: 'Next to "System" (right side), press "Read". Wait for the numbers to fill in.', img: 'img/steps/hsetup-read.svg' },
+          { type: 'tick', showIf: 'fwBackup', text: 'Next to "GUI" (left side), press "To File".', img: 'img/steps/hsetup-tofile.svg' },
+          { type: 'tick', showIf: 'fwBackup', text: 'Name it hsetup_ and today\'s date, such as hsetup_20261230. Then press "OK".', img: 'img/steps/hsetup-save.svg' },
+          { type: 'heading', text: 'Upgrade the firmware',
+            note: 'Upgrade each component below. Then go back to the system page and confirm each one that now shows its new version.' },
+        ],
       },
       {
         id: 'gui', title: 'GUI software upgrade', showIf: 'guiLow',

@@ -264,11 +264,16 @@
   // through the step, counting only the lines shown.
   function itemsBody(step) {
     if (!step.items.length) return '';
-    let html = '', run = [], n = 0;
-    const flush = () => { if (run.length) html += '<section class="card"><ol class="steps">' + run.join('') + '</ol></section>'; run = []; };
+    let html = '', run = [], n = 0, title = '';
+    const flush = () => { if (run.length) html += '<section class="card">' + title + '<ol class="steps">' + run.join('') + '</ol></section>'; run = []; title = ''; };
     for (const it of step.items) {
       if (it.type === 'tick') { run.push(instructionHtml(it, ++n)); continue; }
       flush();
+      if (it.type === 'heading') {
+        if (it.sub) title = '<h3 class="card-title">' + esc(it.text) + '</h3>';
+        else html += '<div class="items-head"><h2>' + esc(it.text) + '</h2>' + (it.note ? '<p class="intro">' + esc(it.note) + '</p>' : '') + '</div>';
+        continue;
+      }
       html += it.type === 'question' ? questionHtml(it) : it.type === 'check' ? checkHtml(it) : it.type === 'table' ? tableHtml(it) : it.type === 'settings' ? settingsHtml(it) : it.type === 'guiConfirm' && step.id === L.guiConfirmStepId(CONFIG, state) ? afterBody('gui') : '';
     }
     flush();

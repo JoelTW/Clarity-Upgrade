@@ -86,6 +86,8 @@ textarea{resize:vertical;min-height:92px}
 .item-main{display:flex;flex-direction:column;gap:12px}
 
 /* instructions */
+.items-head h2{font-size:18px}.items-head .intro{margin-top:6px}
+.card-title{margin:0 0 12px;font-size:16px;font-weight:700;letter-spacing:-.15px}
 .steps{list-style:none;margin:0;padding:0;display:grid}
 .steps li{display:grid;grid-template-columns:27px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .steps li:first-child{border-top:0;padding-top:2px}.steps li:last-child{padding-bottom:0}

@@ -173,7 +173,8 @@
   function conditions(config, state) {
     const status = checkVersions(state.versions || {}, config.components);
     const lowOf = (kind) => config.components.some((c) => c.kind === kind && status[c.id] === 'low');
-    return { fwLow: lowOf('fw'), guiLow: lowOf('gui'), uses134A: state.uses134A === true };
+    const fwBackup = config.components.some((c) => c.backup && status[c.id] === 'low');
+    return { fwLow: lowOf('fw'), guiLow: lowOf('gui'), fwBackup, uses134A: state.uses134A === true };
   }
 
   // Steps (and items within them) that apply to this job, in order.

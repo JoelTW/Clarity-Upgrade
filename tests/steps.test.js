@@ -116,3 +116,49 @@ test('GUI confirmation sits next to the service-mode lines', () => {
   assert.match(icd[k - 1].text, /Go into Service Mode/);
   assert.equal(icd[k].showIf, 'uses134A');
 });
+
+// ---- setup file backup before a firmware upgrade ----
+const firmware = (versions) => visibleSteps(CONFIG, { versions: { ...allOk, ...versions } }).find((s) => s.id === 'firmware');
+const BACKUP = [
+  'Go to service mode, then the "C.Setup" tab.',
+  'Make sure the wavelength at the top shows w755. It starts there automatically.',
+  'In the "Cal B/D" row (bottom right), press "Read". Wait for the table to fill with numbers.',
+  'Press "To File" (top right).',
+  'In File Name, type 755_csetup_ and today\'s date, such as 755_csetup_20261230. Then press "OK" (top right).',
+  'Change the wavelength at the top to w1064.',
+  'Press "Read" and wait for the numbers, then press "To File".',
+  'Name it 1064_csetup_ and today\'s date, such as 1064_csetup_20261230. Then press "OK".',
+  'Go to the "H.Setup" tab.',
+  'Next to "System" (right side), press "Read". Wait for the numbers to fill in.',
+  'Next to "GUI" (left side), press "To File".',
+  'Name it hsetup_ and today\'s date, such as hsetup_20261230. Then press "OK".',
+];
+const ticksOf = (step) => step.items.filter((i) => i.type === 'tick').map((i) => i.text);
+
+test('a low System or Handpiece adds the setup file backup', () => {
+  assert.deepEqual(ticksOf(firmware({ sys: '1.06' })), BACKUP);
+  assert.deepEqual(ticksOf(firmware({ hp: '1.02' })), BACKUP);
+  assert.deepEqual(ticksOf(firmware({ sys: '1.06', mfc: '1.01', hp: '1.02' })), BACKUP);
+});
+
+test('a low MFC alone has no backup, but keeps the upgrade instruction', () => {
+  const step = firmware({ mfc: '1.01' });
+  assert.deepEqual(step.items.map((i) => i.type), ['heading']);
+  assert.match(step.items[0].note, /^Upgrade each component below\./);
+});
+
+test('the upgrade instruction comes after the backup', () => {
+  const items = firmware({ sys: '1.06' }).items;
+  assert.equal(items[0].text, 'Back up the setup files before upgrading');
+  assert.equal(items[0].note, 'The copies are only there in case something goes wrong.');
+  assert.equal(items[items.length - 1].text, 'Upgrade the firmware');
+});
+
+test('each save picture shows the file name its line gives', () => {
+  const saves = CONFIG.steps.find((s) => s.id === 'firmware').items.filter((i) => /such as/.test(i.text || ''));
+  assert.equal(saves.length, 3);
+  for (const it of saves) {
+    const name = it.text.match(/such as (\w+)\./)[1];
+    assert.ok(fs.readFileSync(path.join(SRC, it.img), 'utf8').includes('>' + name + '<'), name);
+  }
+});
