@@ -188,6 +188,15 @@ summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
 .undo .link-btn{color:var(--panel);text-decoration:underline}
 body.home .steps-nav,body.home .bottom,body.home .progress-meta,body.home .bar,body.home #homeBtn{display:none}
 
+/* feedback box */
+.top-links{display:flex;gap:12px;flex-shrink:0}
+.feedback{width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);color:var(--ink);padding:18px}
+.feedback[open]{display:grid;gap:12px}
+.feedback::backdrop{background:#0008}
+.fb-status{font-size:14px;overflow-wrap:anywhere}.fb-status:empty{display:none}
+.fb-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.fb-actions .primary{grid-column:1/-1;text-decoration:none}
+
 /* photo viewer + dialogs (always dark, it shows photos) */
 .viewer{position:fixed;inset:0;background:#101112;color:#F5F3F1;display:flex;flex-direction:column;z-index:10}
 .viewer[hidden],.dialog-back[hidden]{display:none}
@@ -213,6 +222,7 @@ body.home .steps-nav,body.home .bottom,body.home .progress-meta,body.home .bar,b
   h1{font-size:30px}
   .bottom{justify-content:flex-end}.bottom .btn,.bottom .primary{flex:0 0 auto;min-width:140px}
 }
+@media(max-width:389px){#feedbackBtn{min-width:44px;justify-content:center}#feedbackBtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 @media(max-width:350px){.vrow{grid-template-columns:minmax(0,1fr) 70px 84px;gap:6px}}
 @media(prefers-reduced-motion:reduce){#barFill{transition:none}}
 .settings-card{padding:0;overflow:hidden}

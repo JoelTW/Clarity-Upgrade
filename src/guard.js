@@ -10,7 +10,7 @@
     document.body.innerHTML = '<main style="padding:24px;font-family:system-ui,sans-serif"><p>This page is not available.</p></main>';
     return;
   }
-  const scripts = ['data.js', 'logic.js', 'jobs.js', 'workorder.js', 'ocr.js', 'app.js'];
+  const scripts = ['data.js', 'logic.js', 'jobs.js', 'workorder.js', 'feedback.js', 'ocr.js', 'app.js'];
   (function next(i) {
     if (i >= scripts.length) return;
     const s = document.createElement('script');

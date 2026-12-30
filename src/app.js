@@ -711,6 +711,63 @@
     if (lastFocus && lastFocus.isConnected) lastFocus.focus();
   }
 
+  // ---------- feedback ----------
+  // The box sits outside #main, so a render behind it never touches the typing.
+  const F = window.ClarityFeedback;
+  const FEEDBACK_KEY = 'clarity2.feedback.v1';
+  const screenName = () => (!job ? 'My upgrades' : detailsOpen ? 'Job details' : current().step.title);
+  const feedbackMail = () => F.compose({ text: $('fbText').value, step: screenName(), version: CONFIG.appVersion, device: F.device(navigator.userAgent) });
+  function refreshFeedback(msg) {
+    $('fbStatus').textContent = msg || '';
+    $('fbSend').href = F.mailto(CONFIG.feedbackEmail, feedbackMail());
+  }
+  function openFeedback() {
+    let draft = null;
+    try { draft = localStorage.getItem(FEEDBACK_KEY); } catch (e) { /* storage unavailable */ }
+    if (draft != null) $('fbText').value = draft;
+    $('fbAbout').textContent = 'Added for you: ' + [screenName(), 'app ' + CONFIG.appVersion, F.device(navigator.userAgent)].join(' · ') + '. No job details.';
+    refreshFeedback();
+    $('feedback').showModal();
+    $('fbText').focus();
+  }
+  function saveFeedback() {
+    const v = $('fbText').value;
+    try { if (v) localStorage.setItem(FEEDBACK_KEY, v); else localStorage.removeItem(FEEDBACK_KEY); } catch (e) { /* stays in the box */ }
+    refreshFeedback();
+  }
+  // True when there is nothing to send yet; the box says so.
+  function feedbackBlank() {
+    if ($('fbText').value.trim()) return false;
+    refreshFeedback('Type your feedback first.');
+    $('fbText').focus();
+    return true;
+  }
+  async function copyFeedback() {
+    if (feedbackBlank()) return;
+    try {
+      await navigator.clipboard.writeText(feedbackMail().body);
+      refreshFeedback('Copied. Paste it into an email to ' + CONFIG.feedbackEmail + '.');
+    } catch (e) {
+      $('fbText').focus();
+      $('fbText').select();
+      refreshFeedback('Copy was blocked here. The text is selected: copy it, then email it to ' + CONFIG.feedbackEmail + '.');
+    }
+  }
+  $('feedbackBtn').addEventListener('click', openFeedback);
+  $('fbText').addEventListener('input', saveFeedback);
+  $('fbSend').addEventListener('click', (e) => {
+    if (feedbackBlank()) { e.preventDefault(); return; }
+    if (e.currentTarget.href.length > F.MAX_URL) {
+      e.preventDefault();
+      refreshFeedback('This is too long to hand to your email app. Tap Copy, then paste it into an email to ' + CONFIG.feedbackEmail + '.');
+      return;
+    }
+    refreshFeedback('Not sent until you tap Send in your email app. If no email opened, tap Copy instead. Your text stays here until you clear it.');
+  });
+  $('fbCopy').addEventListener('click', copyFeedback);
+  $('fbClear').addEventListener('click', () => { $('fbText').value = ''; saveFeedback(); $('fbText').focus(); });
+  $('fbClose').addEventListener('click', () => $('feedback').close());
+
   // ---------- events ----------
   function commaBox(el, forward) {
     const typed = L.typeCount(el.value, el.selectionStart, forward);
