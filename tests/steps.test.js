@@ -67,6 +67,46 @@ test('every step picture exists and is cached for offline', () => {
   }
 });
 
+// Browsers refuse to draw an SVG used as a picture if its XML has any mistake
+// (they show a broken image), so check the mistakes hand-made files can have.
+function svgProblem(svg) {
+  const open = [];
+  let rest = '';
+  let last = 0;
+  for (const m of svg.matchAll(/<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<(\/?)([\w:-]+)((?:\s+[\w:-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>/g)) {
+    rest += svg.slice(last, m.index); last = m.index + m[0].length;
+    const [, close, name, attrs, selfClose] = m;
+    if (!name) continue;
+    if (close) { if (open.pop() !== name) return 'unexpected </' + name + '>'; continue; }
+    const names = [...attrs.matchAll(/([\w:-]+)\s*=\s*(?:"[^"]*"|'[^']*')/g)].map((a) => a[1]);
+    const twice = names.find((n, i) => names.indexOf(n) !== i);
+    if (twice) return twice + ' given twice in ' + m[0];
+    if (!selfClose) open.push(name);
+  }
+  rest += svg.slice(last);
+  if (rest.includes('<')) return 'bad tag near ' + rest.slice(rest.indexOf('<'), rest.indexOf('<') + 60);
+  if (open.length) return '<' + open.pop() + '> never closed';
+  if (/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);)/.test(svg)) return 'bare & or unknown entity';
+  if (!/<svg\b[^>]*\sxmlns="http:\/\/www\.w3\.org\/2000\/svg"/.test(svg)) return 'no SVG namespace';
+  return null;
+}
+
+test('svgProblem spots each mistake that breaks a picture', () => {
+  const wrap = (body) => '<svg xmlns="http://www.w3.org/2000/svg">' + body + '</svg>';
+  assert.equal(svgProblem(wrap('<g><line x1="0" y1="1"/><text>a &amp; b</text></g>')), null);
+  assert.match(svgProblem(wrap('<line y1="1" x1="0" y1="1"/>')), /y1 given twice/);
+  assert.match(svgProblem(wrap('<g>')), /unexpected/);
+  assert.match(svgProblem(wrap('<text>a & b</text>')), /bare &/);
+  assert.match(svgProblem(wrap('<line x1=0/>')), /bad tag/);
+  assert.match(svgProblem('<svg></svg>'), /namespace/);
+});
+
+test('every step picture is an SVG that browsers will draw', () => {
+  const dir = path.join(SRC, 'img', 'steps');
+  const broken = fs.readdirSync(dir).map((f) => [f, svgProblem(fs.readFileSync(path.join(dir, f), 'utf8'))]).filter(([, p]) => p);
+  assert.deepEqual(broken, []);
+});
+
 test('step pictures carry no device identity', () => {
   const dir = path.join(SRC, 'img', 'steps');
   for (const f of fs.readdirSync(dir)) {
