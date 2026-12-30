@@ -20,6 +20,19 @@ Everything a non-developer might change lives in `src/data.js`: step text,
 minimum versions, lamp thresholds, note templates and the customer-questions
 list. Step photos go in `src/img/` and are referenced from an item's `img`.
 
+## Opening from Salesforce
+
+A link on the Work Order can open the app with the job details filled in:
+
+```
+<app address>/#wo=00012345&id=0WO...&type=Upgrade&city=Boston&sn=C2-0481&product=Clarity%20II
+```
+
+`wo` (number) or `id` (record ID) is needed; the rest are optional. The same
+work order opens the job already saved on that device, and the link only fills
+in blanks. The part after `#` is not sent to the web host. The words that count
+as a Clarity II or an upgrade are in `workOrder` in `src/data.js`.
+
 ## Run and test
 
 ```
@@ -29,7 +42,8 @@ cd src && python3 -m http.server 8765   # then open http://localhost:8765
 
 Browser walk-throughs (need Playwright + Chrome), each taking the base URL:
 `walk.js` (a full job, phone and laptop), `digits.js` (1.2 asks for 1.20 or
-1.02), `firmware.js` (setup file backup), `scan.js`, `offline.js` (reload and
+1.02), `firmware.js` (setup file backup),
+`workorder.js` (opening from a work order link), `scan.js`, `offline.js` (reload and
 scan offline), `bot.js` (bots are turned away), and `real.js <url> photos...`
 (scan real Service-screen photos; they are kept out of the repo because they
 show device ids).
