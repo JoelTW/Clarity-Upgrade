@@ -182,21 +182,26 @@
   }
 
   // Optional job name and city (Step 1 only); the pin fills City from the phone's location.
+  const pinBtn = () => '<button type="button" class="jd-loc" id="locateBtn" aria-label="Use my location" title="Use my location">' + ICON.pin + '</button>';
+  const pinStatus = () => '<span class="jd-status" id="locateStatus" role="status"></span>';
   function jobDetailsHtml() {
     return '<div class="jd">' +
       '<label class="jd-f"><span class="sr">Job name, optional</span><input type="text" id="jobName" data-field="jobName" autocomplete="off" placeholder="Job name (optional)" value="' + esc(state.jobName) + '"></label>' +
       '<label class="jd-f jd-city"><span class="sr">City, optional</span><input type="text" id="jobCity" data-field="city" autocomplete="address-level2" placeholder="City (optional)" value="' + esc(state.city) + '">' +
-      '<button type="button" class="jd-loc" id="locateBtn" aria-label="Use my location" title="Use my location">' + ICON.pin + '</button></label>' +
-      '<span class="jd-status" id="locateStatus" role="status"></span></div>';
+      pinBtn() + '</label>' + pinStatus() + '</div>';
   }
 
   const detailsBtn = () => '<button type="button" class="eye-btn" id="openDetails" aria-label="Job details" title="Job details">' + ICON.eye + '</button>';
-  // The work order line under each step's title, when there are details to show.
+  // The work order card under each step's title, when there are details to show.
+  // On Step 1 it takes the place of the Job name and City boxes.
   function woLineHtml() {
     const wo = state.wo || {}, t = (v) => String(v || '').trim();
-    if (!t(wo.number) && !t(wo.serial)) return '';
-    const parts = [t(wo.number) && 'Work order ' + t(wo.number), t(state.city), t(wo.serial)].filter(Boolean);
-    return '<div class="wo-line"><span>' + esc(parts.join(' · ')) + '</span>' + detailsBtn() + '</div>';
+    const number = t(wo.number), serial = t(wo.serial) && 'S/N ' + t(wo.serial);
+    if (!number && !serial) return '';
+    const name = t(state.jobName) === number ? '' : t(state.jobName);
+    const rest = [name, t(state.city), number && serial].filter(Boolean).join(' · ');
+    return '<div class="wo-line"><span class="wo-text"><strong>' + esc(number ? 'Work order ' + number : serial) + '</strong>' +
+      (rest ? '<span>' + esc(rest) + '</span>' : '') + '</span>' + detailsBtn() + '</div>';
   }
   // A wrong product or type warns; it never blocks.
   function woWarnHtml() {
@@ -223,7 +228,8 @@
       '<div id="woWarnSlot">' + shownWarn + '</div>' +
       '<section class="card">' + DETAILS.map(([id, label, get]) =>
         '<div class="field"><label class="label" for="' + id + '">' + label + '</label>' +
-        '<input type="text" id="' + id + '" data-field="' + id + '" autocomplete="off" value="' + esc(get(state)) + '"></div>').join('') + '</section>' +
+        '<div class="jd-f' + (id === 'city' ? ' jd-city' : '') + '"><input type="text" id="' + id + '" data-field="' + id + '" autocomplete="off" value="' + esc(get(state)) + '">' +
+        (id === 'city' ? pinBtn() + '</div>' + pinStatus() : '</div>') + '</div>').join('') + '</section>' +
       '<div class="row-end"><button type="button" class="btn primary" id="closeDetails">Done</button></div>';
   }
   function showDetails(open) {
@@ -479,7 +485,7 @@
     const line = woLineHtml(), eye = !line && i === 0;
     let body = '<div' + (eye ? ' class="with-eye"' : '') + '>' + (eye ? detailsBtn() : '') + '<h1>' + esc(step.title) + '</h1>' + (step.intro ? '<p class="intro">' + esc(step.intro) + '</p>' : '') + '</div>' +
       line + (i === 0 || step.capture === 'summary' ? woWarnHtml() : '');
-    if (step.capture === 'versions') body += jobDetailsHtml() + itemsBody(step) + versionsBody();
+    if (step.capture === 'versions') body += (line ? '' : jobDetailsHtml()) + itemsBody(step) + versionsBody();
     else if (step.capture === 'summary') body += summaryBody();
     else {
       body += itemsBody(step);
@@ -544,8 +550,6 @@
       if ($('m-v-' + c.id)) $('m-v-' + c.id).textContent = versionHint(c, state.versions[c.id]);
       if ($('b-a-' + c.id)) $('b-a-' + c.id).innerHTML = badgeHtml(as[c.id]);
     }
-    const line = document.querySelector('.wo-line');
-    if (line) line.outerHTML = woLineHtml();
     if ($('callout')) $('callout').innerHTML = calloutHtml();
     showHold();
     const { list, i } = current();
@@ -671,6 +675,8 @@
         state.city = city;
         save();
         for (const id of ['jobCity', 'city']) if ($(id)) $(id).value = city;
+        const line = document.querySelector('.wo-line');
+        if (line) line.outerHTML = woLineHtml();
         status('');
       } catch (e) { failed(); }
     }, failed, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
