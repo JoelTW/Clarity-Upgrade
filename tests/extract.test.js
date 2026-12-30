@@ -158,3 +158,10 @@ test('extractVersionsScored keeps the word score when the ending is stuck to the
   const lines = [{ text: 'MLI6 GUI SW Ver 1.0850', conf: 60, words: [{ text: 'Ver', conf: 94 }, { text: '1.0850', conf: 96 }] }];
   assert.deepEqual(extractVersionsScored(lines, C.components), { found: { gui: '1.08' }, conf: { gui: 96 } });
 });
+
+test('a count row is never read as a version with a stuck ending', () => {
+  // The second and third rows have "Count" misread, so only the comma gives them away.
+  for (const t of ['ML16 System Count 1.0850', 'System Coumt (1064) 88,1950', 'System FW C0unt 12,34S0']) {
+    assert.deepEqual(extractVersions(t, C.components), {}, t);
+  }
+});

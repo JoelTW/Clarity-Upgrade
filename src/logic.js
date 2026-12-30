@@ -49,8 +49,8 @@
   // Versions on the Service screen always look like 1.05: one or two digits, a
   // dot, two digits. Anything else (881,908 or a split "1.0 5") is not a version.
   // Some screens stick an "S0" to the version ("1.08S0"), which the reader often
-  // sees as "1.0850"; that ending is dropped.
-  const VERSION_TOKEN = /(?:^|[\s:=])[vV]?\s*([0-9lIO]{1,2}[.,][0-9lIO]{2})(?:[sS5$][0-9lIO])?(?=$|[\s,;)])/;
+  // sees as "1.0850"; that ending is dropped. Not after a comma: that is a garbled count.
+  const VERSION_TOKEN = /(?:^|[\s:=])[vV]?\s*(?![0-9lIO]{1,2},[0-9lIO]{2}[sS5$])([0-9lIO]{1,2}[.,][0-9lIO]{2})(?:[sS5$][0-9lIO])?(?=$|[\s,;)])/;
   // Count rows share words like "System" with version rows; never read them as versions.
   const NOT_A_VERSION_LINE = /count|shot|reset/i;
 
