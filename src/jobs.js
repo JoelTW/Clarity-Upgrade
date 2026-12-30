@@ -34,11 +34,11 @@
     return new Intl.DateTimeFormat(locale, opts).format(new Date(job.startedAt)).replace(/ /g, ' ');
   }
 
-  // The optional name and city typed on Step 1, for the job card.
+  // The optional name, city and serial number, for the job card.
   function jobMeta(job) {
     const st = (job && job.state) || {};
     const t = (v) => (typeof v === 'string' ? v.trim() : '');
-    return { name: t(st.jobName), city: t(st.city) };
+    return { name: t(st.jobName), city: t(st.city), serial: t((st.wo || {}).serial) };
   }
 
   // Nothing entered: blank strings, nulls, and un-ticked boxes (false inside
