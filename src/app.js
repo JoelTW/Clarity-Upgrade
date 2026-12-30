@@ -722,13 +722,20 @@
     if (msg) $('fbStatus').scrollIntoView({ block: 'nearest' }); // short screens
     $('fbSend').href = F.mailto(CONFIG.feedbackEmail, feedbackMail());
   }
+  // Titles and numbered lines on the page, which all come from data.js, not the job.
+  function sectionsShowing() {
+    const at = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
+    const headings = [...document.querySelectorAll('#main h2, #main h3, #main .q, #main .note-title')].map((el) => Object.assign({ text: el.textContent }, at(el)));
+    const lines = [...document.querySelectorAll('#main .steps > li')].map((el) => Object.assign({ n: el.querySelector('.step-n').textContent }, at(el)));
+    return F.showing(headings, lines, document.querySelector('.top').getBoundingClientRect().bottom, document.querySelector('.bottom').getBoundingClientRect().top);
+  }
   function openFeedback() {
     let draft = null;
     try { draft = localStorage.getItem(FEEDBACK_KEY); } catch (e) { /* storage unavailable */ }
     if (draft != null) $('fbText').value = draft;
-    about = { step: !job ? 'My upgrades' : detailsOpen ? 'Job details' : current().step.title,
-      version: CONFIG.appVersion, device: F.device(navigator.userAgent, navigator.maxTouchPoints) };
-    $('fbAbout').textContent = 'Added for you: ' + about.step + ' · app ' + about.version + ' · ' + about.device + '. No job details.';
+    about = { step: !job ? 'My upgrades' : 'Job details', version: CONFIG.appVersion, device: F.device(navigator.userAgent, navigator.maxTouchPoints) };
+    if (job && !detailsOpen) Object.assign(about, { step: current().step.title, count: $('stepCount').textContent, showing: sectionsShowing() });
+    $('fbAbout').textContent = 'Added for you: ' + [about.count, about.step, about.showing, 'app ' + about.version, about.device].filter(Boolean).join(' · ') + '. No job details.';
     refreshFeedback();
     $('feedback').showModal();
     $('fbText').focus();

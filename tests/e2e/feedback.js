@@ -63,7 +63,7 @@ const [base, shots] = process.argv.slice(2);
     await page.click('#feedbackBtn');
     await page.fill('#fbText', 'Lamp count & photo\nmisread 50% #2');
     c('email has the text, the step and nothing from the job', (await body()).split('\r\n').slice(0, 5),
-      ['Lamp count & photo', 'misread 50% #2', '', '---', 'Screen: Version check']);
+      ['Lamp count & photo', 'misread 50% #2', '', '---', 'Screen: Step 1 of 8, Version check']);
     c('no job details', /SECRET|0WO55/.test(decodeURIComponent(await page.getAttribute('#fbSend', 'href'))), false);
     c('box fits', await page.$eval('#feedback', (d) => d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().right <= innerWidth), true);
     if (shots) await page.screenshot({ path: shots + '/feedback-' + label + '.png' });
@@ -84,6 +84,30 @@ const [base, shots] = process.argv.slice(2);
     await page.fill('#fbText', 'long text '.repeat(300));
     await page.click('#fbSend');
     c('too long opens nothing and offers Copy', [await opened(), /Copy/.test(await status())], [1, true]);
+
+    // The section: scrolled down a long step, and on a step with no section titles.
+    await page.fill('#fbText', 'x');
+    c('sections of step 1', /\r\nShowing: .*Versions/.test(await body()), true);
+    await page.click('#fbClose');
+    for (const [k, v] of [['gui', '1.06'], ['sys', '1.01'], ['mfc', '1.01'], ['hp', '1.01']]) await page.fill('#v-' + k, v);
+    await page.click('#nextBtn');
+    await page.evaluate(() => { const h = [...document.querySelectorAll('h3')].find((x) => x.textContent === 'H.Setup');
+      window.scrollBy(0, h.getBoundingClientRect().top - document.querySelector('.top').getBoundingClientRect().bottom + 60); });
+    const b = await page.locator('#feedbackBtn').boundingBox(); // page.click() would scroll the page first
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    const seen = (await body()).match(/Screen: (.*)\r\nShowing: (.*)\r\n/) || [];
+    c('step number and title', seen[1], 'Step 2 of 10, Firmware upgrade');
+    c('starts at the section scrolled to, with its lines', [/^H\.Setup; /.test(seen[2]), /; lines \d+ to \d+$/.test(seen[2])], [true, true]);
+    c('the box shows the same', (await page.textContent('#fbAbout')).includes(seen[2]), true);
+    if (shots) await page.screenshot({ path: shots + '/feedback-section-' + label + '.png' });
+    await page.click('#fbClose');
+    await page.click('#nextBtn');
+    await page.click('#feedbackBtn');
+    c('step without section titles gives the lines', /Showing: lines 1 to \d+\r\n/.test(await body()), true);
+    await page.click('#fbClose');
+    await page.click('#backBtn');
+    await page.click('#backBtn');
+    await page.click('#feedbackBtn');
 
     // Job details screen, then the draft across a reload, then clear.
     await page.fill('#fbText', 'keep me');
@@ -106,6 +130,7 @@ const [base, shots] = process.argv.slice(2);
     await page.waitForSelector('#jobName');
     await page.fill('#fbText', 'x');
     c('screen named in the box is the one in the email', [(await page.textContent('#fbAbout')).includes('My upgrades'), (await body()).includes('Screen: My upgrades')], [true, true]);
+    c('no section on My upgrades', (await body()).includes('Showing:'), false);
 
     // Short screens (landscape, keyboard open): the message is scrolled into view.
     await page.setViewportSize({ width: 640, height: 300 });

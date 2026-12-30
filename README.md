@@ -15,7 +15,7 @@ tag), and `src/guard.js` turns away browsers that say they are bots, but the
 files themselves can still be requested by anyone with the URL.
 
 The Feedback button opens the device's own email app with the typed text, the
-screen name, app version and kind of device, never job details. Its address is
+screen name, the sections in view, app version and kind of device, never job details. Its address is
 `feedbackEmail` in `src/data.js`, which is public like the rest of the site.
 
 ## Editing the workflow

@@ -13,11 +13,29 @@
     return hit ? hit[1] : 'Other device';
   }
 
-  // Only the typed text and these three facts: never anything from the job.
-  function compose({ text, step, version, device: kind }) {
+  // The section titles and numbered lines in view between `from` and `to`, all in
+  // the same pixels. A section runs to the next title, so one whose title has
+  // scrolled off still counts, but not when only a sliver of it is left.
+  const SLIVER = 24, MAX_TITLE = 60, MAX_SHOWING = 200;
+  function showing(headings, lines, from, to) {
+    const titles = headings.filter((h, i) => h.top < to && (i + 1 === headings.length || headings[i + 1].top > from + SLIVER)).map((h) => {
+      const t = h.text.replace(/\s+/g, ' ').trim();
+      return t.length > MAX_TITLE ? t.slice(0, MAX_TITLE).trim() + '…' : t;
+    });
+    const seen = lines.filter((l) => { const mid = (l.top + l.bottom) / 2; return mid > from && mid < to; }).map((l) => l.n);
+    const first = seen[0], last = seen[seen.length - 1];
+    const range = !seen.length ? [] : [first === last ? 'line ' + first : 'lines ' + first + ' to ' + last];
+    const join = (list) => list.concat(range).join('; ');
+    if (join(titles).length <= MAX_SHOWING) return join(titles);
+    while (join(titles.concat('…')).length > MAX_SHOWING) titles.pop();
+    return join(titles.concat('…'));
+  }
+
+  // Only the typed text and where it came from: never anything from the job.
+  function compose({ text, step, count, showing: seen, version, device: kind }) {
     return {
       subject: 'Clarity II app feedback: ' + step,
-      body: text.trim() + '\n\n---\nScreen: ' + step + '\nApp version: ' + version + '\nDevice: ' + kind,
+      body: text.trim() + '\n\n---\nScreen: ' + (count ? count + ', ' : '') + step + (seen ? '\nShowing: ' + seen : '') + '\nApp version: ' + version + '\nDevice: ' + kind,
     };
   }
 
@@ -26,7 +44,7 @@
     return 'mailto:' + to + '?subject=' + enc(mail.subject) + '&body=' + enc(mail.body);
   }
 
-  const api = { MAX_URL, device, compose, mailto };
+  const api = { MAX_URL, device, showing, compose, mailto };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityFeedback = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

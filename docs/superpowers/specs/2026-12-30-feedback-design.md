@@ -14,6 +14,14 @@ their inbox without anyone having to look up an address.
 - The text stays saved on the device until the tech clears it. Offline, most
   email apps hold the message and send it when there is signal.
 
+**Section (Joel's follow-up, 2026-12-30: "add context like what section they're on")**
+- Inside a job the email also gives the step number and what was showing when
+  the tech tapped Feedback: the section titles on screen and the numbered lines,
+  e.g. "Showing: C.Setup, 755; lines 4 to 9". The box shows the same words.
+- It lists everything in view, not one guess: on a laptop several sections fit.
+- Titles come from the step text in `data.js`, never from what the tech entered.
+  Each is cut at 60 characters and the list at 200, to keep the email link short.
+
 **Not doing:** no server, no outside service, no attachments, no list of sent
 feedback (the app can't know whether the email was sent, and says so).
 
