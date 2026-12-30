@@ -38,7 +38,9 @@ const [base, shots] = process.argv.slice(2);
     c('button has a name and is big enough to tap', await page.$eval('#feedbackBtn', (b) => [b.textContent.trim(), b.offsetWidth >= 44 && b.offsetHeight >= 44]), ['Feedback', true]);
     await page.click('#feedbackBtn');
     c('opens with the text box focused', await page.evaluate(() => document.activeElement.id), 'fbText');
-    c('home is named', (await page.textContent('#fbAbout')).includes('My upgrades'), true);
+    c('home is named in the email', (await body()).includes('Screen: My upgrades'), true);
+    c('goes to Joel', (await page.getAttribute('#fbSend', 'href')).split('?')[0], 'mailto:joel.walker@iqvia.com');
+    c('a simple line instead of the details', await page.textContent('#fbAbout'), 'We added some helpful information to the email. No job details are included.');
 
     // Blank is held back.
     await page.fill('#fbText', '  \n');
@@ -99,7 +101,6 @@ const [base, shots] = process.argv.slice(2);
     const seen = (await body()).match(/Screen: (.*)\r\nShowing: (.*)\r\n/) || [];
     c('step number and title', seen[1], 'Step 2 of 10, Firmware upgrade');
     c('starts at the section scrolled to, with its lines', [/^H\.Setup; /.test(seen[2]), /; lines \d+ to \d+$/.test(seen[2])], [true, true]);
-    c('the box shows the same', (await page.textContent('#fbAbout')).includes(seen[2]), true);
     if (shots) await page.screenshot({ path: shots + '/feedback-section-' + label + '.png' });
     await page.click('#fbClose');
     await page.click('#nextBtn');
@@ -149,14 +150,15 @@ const [base, shots] = process.argv.slice(2);
     await page.click('#fbClear');
     c('clear empties the box and storage', await page.evaluate(() => [document.getElementById('fbText').value, localStorage.getItem('clarity2.feedback.v1')]), ['', null]);
 
-    // A work order link arriving behind the open box: the line and the email agree.
+    // A work order link arriving behind the open box: the email keeps the screen
+    // the tech was on when they tapped Feedback.
     await page.click('#fbClose');
     if (await page.isVisible('#homeBtn')) await page.click('#homeBtn');
     await page.click('#feedbackBtn');
     await page.evaluate(() => { location.hash = '#wo=777'; });
     await page.waitForSelector('#jobName');
     await page.fill('#fbText', 'x');
-    c('screen named in the box is the one in the email', [(await page.textContent('#fbAbout')).includes('My upgrades'), (await body()).includes('Screen: My upgrades')], [true, true]);
+    c('email names the screen the box was opened on', (await body()).includes('Screen: My upgrades'), true);
     c('no section on My upgrades', (await body()).includes('Showing:'), false);
 
     // Short screens (landscape, keyboard open): the message is scrolled into view.

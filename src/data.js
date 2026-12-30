@@ -17,7 +17,7 @@
     // Shown in feedback emails. Raise it together with VERSION in sw.js.
     appVersion: 'v12',
     // Where the Feedback button's email goes. This file is public.
-    feedbackEmail: 'jtwalker44@gmail.com',
+    feedbackEmail: 'joel.walker@iqvia.com',
 
     // `backup`: when this one is low, the setup files are saved before upgrading.
     components: [

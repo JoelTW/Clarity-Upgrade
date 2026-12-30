@@ -715,7 +715,7 @@
   // The box sits outside #main, so a render behind it never touches the typing.
   const F = window.ClarityFeedback;
   const FEEDBACK_KEY = 'clarity2.feedback.v1';
-  let about = null; // the facts added to the email, fixed when the box opens so it shows what is sent
+  let about = null; // the facts added to the email, fixed when the box opens: the screen the tech was on
   const feedbackMail = () => F.compose(Object.assign({ text: $('fbText').value }, about));
   function refreshFeedback(msg) {
     $('fbStatus').textContent = msg || '';
@@ -739,7 +739,6 @@
     if (draft != null) $('fbText').value = draft;
     about = { step: !job ? 'My upgrades' : 'Job details', version: CONFIG.appVersion, device: F.device(navigator.userAgent, navigator.maxTouchPoints) };
     if (job && !detailsOpen) Object.assign(about, { step: current().step.title, count: $('stepCount').textContent, showing: sectionsShowing() });
-    $('fbAbout').textContent = 'Added for you: ' + [about.count, about.step, about.showing, 'app ' + about.version, about.device].filter(Boolean).join(' · ') + '. No job details.';
     refreshFeedback();
     $('feedback').showModal();
     $('fbText').focus();
