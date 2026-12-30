@@ -34,19 +34,21 @@ test('compose adds the step number and what was showing, when known', () => {
 });
 
 test('showing lists the sections and lines in view', () => {
-  const heads = [{ text: 'One', top: 0 }, { text: 'Two', top: 500 }, { text: 'Three', top: 1000 }];
+  const heads = [['One', 0, 500], ['Two', 500, 1000], ['Three', 1000, 1500]].map(([text, top, end]) => ({ text, top, bottom: top + 20, end }));
   const lines = [1, 2, 3, 4].map((n) => ({ n, top: n * 200, bottom: n * 200 + 100 }));
   assert.equal(F.showing(heads, lines, 100, 750), 'One; Two; lines 1 to 3');
   assert.equal(F.showing(heads, lines, 600, 950), 'Two; lines 3 to 4', 'title scrolled off, section still showing');
   assert.equal(F.showing(heads, lines, 490, 580), 'Two', 'a sliver of the section before does not count');
+  assert.equal(F.showing([{ text: 'Short card', top: 0, bottom: 20, end: 80 }], lines, 100, 750), 'lines 1 to 3', 'a card that has scrolled away');
+  assert.equal(F.showing(heads, [], 0, 505), 'One', 'only the edge of a title');
   assert.equal(F.showing([], lines, 0, 320), 'line 1');
   assert.equal(F.showing([], [], 0, 900), '');
 });
 
 test('showing keeps long titles and long lists short', () => {
-  const one = F.showing([{ text: 'word  '.repeat(40), top: 0 }], [], 0, 900);
+  const one = F.showing([{ text: 'word  '.repeat(40), top: 0, bottom: 20, end: 90 }], [], 0, 900);
   assert.ok(one.length <= 61 && one.endsWith('…') && !one.includes('  '), one);
-  const many = Array.from({ length: 20 }, (_, i) => ({ text: 'Section number ' + i, top: i * 10 }));
+  const many = Array.from({ length: 20 }, (_, i) => ({ text: 'Section number ' + i, top: i * 10, bottom: i * 10 + 10, end: 900 }));
   assert.ok(F.showing(many, [{ n: 7, top: 1, bottom: 9 }], 0, 900).length <= 200);
 });
 

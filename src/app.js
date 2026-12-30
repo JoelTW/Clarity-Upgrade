@@ -725,7 +725,11 @@
   // Titles and numbered lines on the page, which all come from data.js, not the job.
   function sectionsShowing() {
     const at = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
-    const headings = [...document.querySelectorAll('#main h2, #main h3, #main .q, #main .note-title')].map((el) => Object.assign({ text: el.textContent }, at(el)));
+    // A section ends with its card; a title outside a card runs to the next title.
+    const headings = [...document.querySelectorAll('#main h2, #main h3, #main .q, #main .note-title')].map((el, i, all) => {
+      const card = el.closest('.card');
+      return Object.assign({ text: el.textContent, end: card ? at(card).bottom : all[i + 1] ? at(all[i + 1]).top : Infinity }, at(el));
+    });
     const lines = [...document.querySelectorAll('#main .steps > li')].map((el) => Object.assign({ n: el.querySelector('.step-n').textContent }, at(el)));
     return F.showing(headings, lines, document.querySelector('.top').getBoundingClientRect().bottom, document.querySelector('.bottom').getBoundingClientRect().top);
   }

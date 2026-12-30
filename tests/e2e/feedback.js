@@ -1,6 +1,7 @@
 // The Feedback box: on every screen, builds the right email, never includes job
 // details, keeps the draft, and works offline.
 // Run: node tests/e2e/feedback.js http://localhost:8080 [shotsDir]
+// ONLY=phone, narrow or laptop runs one screen size, so the three can run side by side.
 const { launch } = require('./browser');
 const [base, shots] = process.argv.slice(2);
 (async () => {
@@ -11,7 +12,7 @@ const [base, shots] = process.argv.slice(2);
     if (!ok) failed++;
     console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ': got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want)));
   };
-  for (const [label, width] of [['phone', 390], ['narrow', 320], ['laptop', 1280]]) {
+  for (const [label, width] of [['phone', 390], ['narrow', 320], ['laptop', 1280]].filter(([l]) => !process.env.ONLY || l === process.env.ONLY)) {
     const ctx = await browser.newContext({ viewport: { width, height: 860 }, deviceScaleFactor: shots ? 2 : 1 });
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
     const page = await ctx.newPage();
@@ -104,9 +105,35 @@ const [base, shots] = process.argv.slice(2);
     await page.click('#nextBtn');
     await page.click('#feedbackBtn');
     c('step without section titles gives the lines', /Showing: lines 1 to \d+\r\n/.test(await body()), true);
-    await page.click('#fbClose');
-    await page.click('#backBtn');
-    await page.click('#backBtn');
+    // Every later step, at three scroll positions: each section named is in view,
+    // and nothing typed into the job gets in.
+    const wrong = [];
+    let looked = 0;
+    for (;;) {
+      await page.click('#fbClose');
+      if (await page.textContent('#nextBtn') === 'Done') break;
+      await page.click('#nextBtn');
+      for (const b of await page.locator('[data-value="fail"], [data-value="no"]').all()) await b.click();
+      for (const t of await page.locator('#main textarea').all()) await t.fill('SECRETNOTE');
+      for (const at of [0, 0.5, 1]) {
+        await page.evaluate((k) => window.scrollTo(0, k * document.documentElement.scrollHeight), at);
+        const b = await page.locator('#feedbackBtn').boundingBox();
+        await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+        const mail = await body(), list = ((mail.match(/Showing: (.*)\r\n/) || [])[1] || '').split('; ');
+        looked++;
+        const gone = await page.evaluate((names) => {
+          const from = document.querySelector('.top').getBoundingClientRect().bottom, to = document.querySelector('.bottom').getBoundingClientRect().top;
+          const inView = [...document.querySelectorAll('#main .card, #main .items-head')].filter((el) => { const r = el.getBoundingClientRect(); return r.bottom > from && r.top < to; })
+            .map((el) => el.textContent.replace(/\s+/g, ' ')).join(' | ');
+          return names.filter((n) => n && !/^lines? \d|^…$/.test(n) && !inView.includes(n.replace('…', '')));
+        }, list);
+        if (gone.length || /SECRET/.test(mail)) wrong.push([await page.textContent('#stepTitle'), at, gone, /SECRET/.test(mail)]);
+        if (at < 1) await page.click('#fbClose');
+      }
+    }
+    c('every step, scrolled: only what is in view, nothing typed', wrong, []);
+    c('looked at the steps', looked >= 20, true);
+    while (await page.textContent('#stepTitle') !== 'Version check') await page.click('#backBtn');
     await page.click('#feedbackBtn');
 
     // Job details screen, then the draft across a reload, then clear.

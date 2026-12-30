@@ -14,11 +14,11 @@
   }
 
   // The section titles and numbered lines in view between `from` and `to`, all in
-  // the same pixels. A section runs to the next title, so one whose title has
-  // scrolled off still counts, but not when only a sliver of it is left.
+  // the same pixels. A section whose title has scrolled off still counts while it
+  // reaches into view (`end`), but not when only a sliver of it is left.
   const SLIVER = 24, MAX_TITLE = 60, MAX_SHOWING = 200;
   function showing(headings, lines, from, to) {
-    const titles = headings.filter((h, i) => h.top < to && (i + 1 === headings.length || headings[i + 1].top > from + SLIVER)).map((h) => {
+    const titles = headings.filter((h) => (h.top + h.bottom) / 2 < to && h.end > from + SLIVER).map((h) => {
       const t = h.text.replace(/\s+/g, ' ').trim();
       return t.length > MAX_TITLE ? t.slice(0, MAX_TITLE).trim() + '…' : t;
     });
