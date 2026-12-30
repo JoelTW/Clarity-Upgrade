@@ -1,0 +1,32 @@
+# In-app feedback by email
+
+Status: approved by Joel, 2026-12-30.
+
+**Why:** Joel is piloting the app with techs and wants what they notice to reach
+their inbox without anyone having to look up an address.
+
+**What the tech sees**
+- A Feedback button at the top of every screen opens a small text box.
+- "Open email" hands the text to the device's own email app, addressed to Joel.
+  The tech taps Send there. "Copy" covers a laptop with no email app.
+- The current step, app version and kind of device are added, and shown in the
+  box. Job name, city, work order, customer and photos are never added.
+- The text stays saved on the device until the tech clears it. Offline, most
+  email apps hold the message and send it when there is signal.
+
+**Not doing:** no server, no outside service, no attachments, no list of sent
+feedback (the app can't know whether the email was sent, and says so).
+
+**Approaches**
+1. Email app + Joel's Gmail (picked): nothing to set up, free, no third party.
+   The address is visible in the public code; it already was, in commit history.
+2. Email app + a separate address: keeps the Gmail out, needs a new mailbox.
+3. Form service: hides the address and sends in one tap, but an outside company
+   handles the text and the key in the public code can be misused.
+
+**Builder's calls**
+- The address and app version live in `src/data.js`; a test keeps the version in
+  step with the cache name in `src/sw.js`.
+- Windows browsers may ignore very long email links, so above 1,900 characters
+  the app asks the tech to use Copy instead.
+- On very narrow phones the button shows as an icon.
