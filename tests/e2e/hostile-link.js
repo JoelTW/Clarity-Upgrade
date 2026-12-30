@@ -60,12 +60,14 @@ async function main() {
   const base = 'http://localhost:' + server.address().port + '/';
   const browser = await launch();
   try {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', geolocation: { latitude: 33.2, longitude: -117.2 }, permissions: ['geolocation'] });
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     const errors = [], dialogs = [], missing = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });
+    const GEO = 'https://api.bigdatacloud.net/';
+    page.on('request', (r) => { if (/^(https?|wss?):/.test(r.url()) && !r.url().startsWith(base) && !r.url().startsWith(GEO)) missing.push(r.url()); });
     page.on('response', (r) => { if (r.status() === 404 && !/favicon/.test(r.url())) missing.push(r.url()); });
     // A tap in Salesforce opens the app fresh; nothing is saved from the last one.
     const tap = async (hash) => {
@@ -102,6 +104,7 @@ async function main() {
         await page.click('.job');
         await page.waitForSelector('.wo-line');
         await look(step);
+        if (step !== 'summary') check(name + ': is on ' + step, await page.textContent('#stepTitle'), CONFIG.steps.find((s) => s.id === step).title);
       }
       await page.click('#homeBtn');
       check(name + ': job card shows it as text', await page.$$eval('.job-sub span', (els) => els.map((e) => e.textContent)), [text, text, 'S/N ' + text]);
@@ -116,6 +119,16 @@ async function main() {
       await tap('#id=' + ID + '&city=' + encodeURIComponent(text));
       check(name + ': City box holds it as text', [await page.inputValue('#jobCity'), await damage(page)], [text, CLEAN]);
     }
+
+    // The card is drawn again when a location lookup ends after Done.
+    await page.route(GEO + '**', async (r) => { await new Promise((d) => setTimeout(d, 400)); return r.fulfill({ json: { city: 'Vista', principalSubdivisionCode: 'US-CA', countryCode: 'US' } }); });
+    await tap(linkOf(ATTACKS['image error']));
+    await page.click('#openDetails');
+    await page.fill('#jobName', ATTACKS['image error'] + '!');
+    await page.click('#locateBtn');
+    await page.click('#closeDetails');
+    await page.waitForFunction(() => /Vista/.test(document.querySelector('.wo-text').textContent));
+    check('card redrawn after a location lookup: nothing runs', await damage(page), CLEAN);
 
     // The app is already open: the link arrives as a # change.
     await tap('');
