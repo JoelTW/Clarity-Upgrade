@@ -201,7 +201,7 @@
     const name = t(state.jobName) === number ? '' : t(state.jobName);
     const rest = [name, t(state.city), number && serial].filter(Boolean).join(' · ');
     return '<div class="wo-line"><span class="wo-text"><strong>' + esc(number ? 'Work order ' + number : serial) + '</strong>' +
-      (rest ? '<span>' + esc(rest) + '</span>' : '') + '</span>' + detailsBtn() + '</div>';
+      (rest ? '<span>' + esc(rest) + '</span>' : '') + pinStatus() + '</span>' + detailsBtn() + '</div>';
   }
   // A wrong product or type warns; it never blocks.
   function woWarnHtml() {
@@ -676,7 +676,11 @@
         save();
         for (const id of ['jobCity', 'city']) if ($(id)) $(id).value = city;
         const line = document.querySelector('.wo-line');
-        if (line) line.outerHTML = woLineHtml();
+        if (line) {
+          const focused = line.contains(document.activeElement);
+          line.outerHTML = woLineHtml();
+          if (focused) $('openDetails').focus();
+        }
         status('');
       } catch (e) { failed(); }
     }, failed, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });

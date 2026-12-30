@@ -21,7 +21,7 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     page.on('pageerror', (e) => errors.push(e.message));
     const c = (name, got, want) => check(label + ': ' + name, got, want);
     const text = async (sel) => (await page.textContent(sel)).replace(/\s+/g, ' ').trim();
-    const lines = () => page.$$eval('.wo-line .wo-text > *', (els) => els.map((e) => e.textContent));
+    const lines = () => page.$$eval('.wo-line .wo-text > :not(.jd-status)', (els) => els.map((e) => e.textContent));
     const edit = async (fields) => {
       await page.click('#openDetails');
       for (const [id, v] of Object.entries(fields)) await page.fill('#' + id, v);
@@ -124,7 +124,11 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     await edit({ woNumber: '1234' });
 
     // The location pin works from Job details.
-    await ctx.route('**/api.bigdatacloud.net/**', (r) => r.fulfill({ json: { city: 'Vista', principalSubdivisionCode: 'US-CA', countryCode: 'US' } }));
+    let geo = 'ok';
+    await ctx.route('**/api.bigdatacloud.net/**', async (r) => {
+      if (geo !== 'ok') await new Promise((d) => setTimeout(d, 700));
+      return geo === 'fail' ? r.abort() : r.fulfill({ json: { city: 'Vista', principalSubdivisionCode: 'US-CA', countryCode: 'US' } });
+    });
     await page.click('#openDetails');
     await page.click('#locateBtn');
     await page.waitForFunction(() => document.getElementById('city').value !== '');
@@ -132,6 +136,22 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     await shot('details-pin');
     await page.click('#closeDetails');
     c('card shows the city from the pin', /^123 · Vista/.test((await lines())[1]), true);
+
+    // A lookup that ends after Done: the card updates, or says why not.
+    const pinThenDone = async (how) => {
+      geo = 'ok';
+      await edit({ city: '' });
+      geo = how;
+      await page.click('#openDetails');
+      await page.click('#locateBtn');
+      await page.click('#closeDetails');
+    };
+    await pinThenDone('slow');
+    await page.waitForFunction(() => /Vista/.test(document.querySelector('.wo-text').textContent));
+    c('late city: focus stays on the eye icon', await page.evaluate(() => document.activeElement.id), 'openDetails');
+    await pinThenDone('fail');
+    await page.waitForFunction(() => document.getElementById('locateStatus').textContent, null, { timeout: 5000 }).catch(() => {});
+    c('failed lookup says so on the card', await text('#locateStatus'), "Couldn't find the city. Type it instead.");
 
     // A photo that finishes while Job details is open still says how it went.
     await page.setInputFiles('#scanFile', require('path').join(__dirname, '../fixtures/version-screen.png'));
