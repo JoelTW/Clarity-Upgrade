@@ -621,6 +621,15 @@
   }
 
   // ---------- events ----------
+  function commaBox(el, forward) {
+    const typed = L.typeCount(el.value, el.selectionStart, forward);
+    if (typed.value === el.value && typed.caret === el.selectionStart) return;
+    el.value = typed.value;
+    el.setSelectionRange(typed.caret, typed.caret);
+  }
+  $('main').addEventListener('compositionend', (e) => {
+    if ((e.target.dataset.field || '').startsWith('lamp-')) commaBox(e.target);
+  });
   $('main').addEventListener('input', (e) => {
     const f = e.target.dataset.field;
     if (!f) return;
@@ -634,12 +643,14 @@
     } else if (f.startsWith('a-')) state.after[f.slice(2)] = v;
     else if (f.startsWith('lamp-')) {
       const id = f.slice(5);
-      const typed = L.typeCount(v, e.target.selectionStart, e.inputType === 'deleteContentForward');
-      if (typed.value !== v || typed.caret !== e.target.selectionStart) {
-        e.target.value = typed.value;
-        e.target.setSelectionRange(typed.caret, typed.caret);
-      }
-      state.lamps[id] = typed.value.replace(/,/g, '');
+      // Rewriting the box while a phone keyboard is still composing repeats
+      // digits; compositionend below adds the commas then.
+      if (!e.isComposing) commaBox(e.target, e.inputType === 'deleteContentForward');
+      const digits = v.replace(/\D/g, '');
+      // A stray key or a deleted comma is not the tech changing the count, so a
+      // count from a photo still needs its "I checked this" tick.
+      if (digits === String(state.lamps[id] || '').replace(/[\s,]/g, '')) return;
+      state.lamps[id] = digits;
       state.fromPhoto = state.fromPhoto.filter((x) => x !== id);
       if (state.lampsToCheck.includes(id)) {
         state.lampsToCheck = state.lampsToCheck.filter((x) => x !== id); // typed by the tech
