@@ -15,7 +15,8 @@ const UA = {
 const about = { step: 'Version check', version: 'v12', device: 'Android phone' };
 
 test('device names the kind of device only', () => {
-  assert.deepEqual(Object.values(UA).map(F.device), ['Android phone or tablet', 'iPhone or iPad', 'Windows laptop', 'Mac laptop']);
+  assert.deepEqual(Object.values(UA).map((ua) => F.device(ua, 0)), ['Android phone or tablet', 'iPhone or iPad', 'Windows laptop', 'Mac laptop']);
+  assert.equal(F.device(UA.mac, 5), 'iPhone or iPad'); // iPads call themselves a Mac
   assert.equal(F.device('something else'), 'Other device');
 });
 

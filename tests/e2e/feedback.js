@@ -48,15 +48,23 @@ const [base, shots] = process.argv.slice(2);
     c('focus returns to the button', await page.evaluate(() => document.activeElement.id), 'feedbackBtn');
 
     // In a job, with details that must stay out.
-    await page.click('#startJob');
+    await page.goto(base + '/index.html#wo=SECRETWO&id=0WO5500000001UZGAY&type=SECRETTYPE&city=SECRETCITY&sn=SECRETSN&product=SECRETPRODUCT');
+    await page.waitForSelector('#jobName');
+    await page.evaluate(() => { // the customer name is typed on the last step
+      const jobs = JSON.parse(localStorage.getItem('clarity2.jobs.v1'));
+      jobs[0].state.customer = 'SECRETCUSTOMER';
+      localStorage.setItem('clarity2.jobs.v1', JSON.stringify(jobs));
+    });
+    await page.reload();
+    await watch();
+    await page.click('[data-open]');
     await page.fill('#jobName', 'SECRETNAME');
-    await page.fill('#jobCity', 'SECRETCITY');
     c('job: header fits', await fits(), true);
     await page.click('#feedbackBtn');
     await page.fill('#fbText', 'Lamp count & photo\nmisread 50% #2');
     c('email has the text, the step and nothing from the job', (await body()).split('\r\n').slice(0, 5),
       ['Lamp count & photo', 'misread 50% #2', '', '---', 'Screen: Version check']);
-    c('no job details', /SECRET/.test(await body()), false);
+    c('no job details', /SECRET|0WO55/.test(decodeURIComponent(await page.getAttribute('#fbSend', 'href'))), false);
     c('box fits', await page.$eval('#feedback', (d) => d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().right <= innerWidth), true);
     if (shots) await page.screenshot({ path: shots + '/feedback-' + label + '.png' });
     await page.click('#fbSend');
@@ -81,7 +89,7 @@ const [base, shots] = process.argv.slice(2);
     await page.fill('#fbText', 'keep me');
     await page.click('#fbClose');
     c('job kept its own data', await page.inputValue('#jobName'), 'SECRETNAME');
-    await page.click('#openDetails');
+    await page.click('#openDetails, .wo-line button');
     await page.click('#feedbackBtn');
     c('job details screen is named', (await body()).includes('Screen: Job details'), true);
     await page.reload();
@@ -89,6 +97,25 @@ const [base, shots] = process.argv.slice(2);
     c('draft survives a reload', await page.inputValue('#fbText'), 'keep me');
     await page.click('#fbClear');
     c('clear empties the box and storage', await page.evaluate(() => [document.getElementById('fbText').value, localStorage.getItem('clarity2.feedback.v1')]), ['', null]);
+
+    // A work order link arriving behind the open box: the line and the email agree.
+    await page.click('#fbClose');
+    if (await page.isVisible('#homeBtn')) await page.click('#homeBtn');
+    await page.click('#feedbackBtn');
+    await page.evaluate(() => { location.hash = '#wo=777'; });
+    await page.waitForSelector('#jobName');
+    await page.fill('#fbText', 'x');
+    c('screen named in the box is the one in the email', [(await page.textContent('#fbAbout')).includes('My upgrades'), (await body()).includes('Screen: My upgrades')], [true, true]);
+
+    // Short screens (landscape, keyboard open): the message is scrolled into view.
+    await page.setViewportSize({ width: 640, height: 300 });
+    await page.fill('#fbText', '');
+    await page.click('#fbSend');
+    c('message is visible on a short screen', await page.evaluate(() => {
+      const s = document.getElementById('fbStatus').getBoundingClientRect(), d = document.getElementById('feedback').getBoundingClientRect();
+      return s.top >= d.top && s.bottom <= d.bottom;
+    }), true);
+    await page.setViewportSize({ width, height: 860 });
 
     // Offline.
     await page.evaluate(() => navigator.serviceWorker.ready);
@@ -99,6 +126,21 @@ const [base, shots] = process.argv.slice(2);
     await page.fill('#fbText', 'typed offline');
     c('works offline', (await body()).startsWith('typed offline'), true);
     c('no page errors', errors, []);
+    await ctx.close();
+  }
+  // A slow connection right after an update can mix old and new files: the app
+  // must still open, without the Feedback button if the box can't work.
+  const strip = { 'index.html': (s) => s.replace(/<button[^>]*id="feedbackBtn"[\s\S]*?<\/button>/, '').replace(/<dialog[\s\S]*?<\/dialog>/, ''),
+    'guard.js': (s) => s.replace("'feedback.js', ", ''), 'data.js': (s) => s.replace(/\n.*feedbackEmail:.*/, '') };
+  for (const [file, old] of Object.entries(strip)) {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/' + file, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: old(await res.text()) }); });
+    await page.goto(base + '/index.html');
+    await page.waitForTimeout(700);
+    check('old ' + file + ': app opens, no dead button', [await page.locator('#startJob').count(), await page.isVisible('#feedbackBtn'), errors], [1, false, []]);
     await ctx.close();
   }
   await browser.close();

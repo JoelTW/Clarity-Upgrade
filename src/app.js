@@ -715,17 +715,20 @@
   // The box sits outside #main, so a render behind it never touches the typing.
   const F = window.ClarityFeedback;
   const FEEDBACK_KEY = 'clarity2.feedback.v1';
-  const screenName = () => (!job ? 'My upgrades' : detailsOpen ? 'Job details' : current().step.title);
-  const feedbackMail = () => F.compose({ text: $('fbText').value, step: screenName(), version: CONFIG.appVersion, device: F.device(navigator.userAgent) });
+  let about = null; // the facts added to the email, fixed when the box opens so it shows what is sent
+  const feedbackMail = () => F.compose(Object.assign({ text: $('fbText').value }, about));
   function refreshFeedback(msg) {
     $('fbStatus').textContent = msg || '';
+    if (msg) $('fbStatus').scrollIntoView({ block: 'nearest' }); // short screens
     $('fbSend').href = F.mailto(CONFIG.feedbackEmail, feedbackMail());
   }
   function openFeedback() {
     let draft = null;
     try { draft = localStorage.getItem(FEEDBACK_KEY); } catch (e) { /* storage unavailable */ }
     if (draft != null) $('fbText').value = draft;
-    $('fbAbout').textContent = 'Added for you: ' + [screenName(), 'app ' + CONFIG.appVersion, F.device(navigator.userAgent)].join(' · ') + '. No job details.';
+    about = { step: !job ? 'My upgrades' : detailsOpen ? 'Job details' : current().step.title,
+      version: CONFIG.appVersion, device: F.device(navigator.userAgent, navigator.maxTouchPoints) };
+    $('fbAbout').textContent = 'Added for you: ' + about.step + ' · app ' + about.version + ' · ' + about.device + '. No job details.';
     refreshFeedback();
     $('feedback').showModal();
     $('fbText').focus();
@@ -738,8 +741,8 @@
   // True when there is nothing to send yet; the box says so.
   function feedbackBlank() {
     if ($('fbText').value.trim()) return false;
-    refreshFeedback('Type your feedback first.');
     $('fbText').focus();
+    refreshFeedback('Type your feedback first.');
     return true;
   }
   async function copyFeedback() {
@@ -753,20 +756,26 @@
       refreshFeedback('Copy was blocked here. The text is selected: copy it, then email it to ' + CONFIG.feedbackEmail + '.');
     }
   }
-  $('feedbackBtn').addEventListener('click', openFeedback);
-  $('fbText').addEventListener('input', saveFeedback);
-  $('fbSend').addEventListener('click', (e) => {
-    if (feedbackBlank()) { e.preventDefault(); return; }
-    if (e.currentTarget.href.length > F.MAX_URL) {
-      e.preventDefault();
-      refreshFeedback('This is too long to hand to your email app. Tap Copy, then paste it into an email to ' + CONFIG.feedbackEmail + '.');
-      return;
-    }
-    refreshFeedback('Not sent until you tap Send in your email app. If no email opened, tap Copy instead. Your text stays here until you clear it.');
-  });
-  $('fbCopy').addEventListener('click', copyFeedback);
-  $('fbClear').addEventListener('click', () => { $('fbText').value = ''; saveFeedback(); $('fbText').focus(); });
-  $('fbClose').addEventListener('click', () => $('feedback').close());
+  // Right after an update a slow connection can pair this file with older ones;
+  // the app then runs without the Feedback button.
+  if (F && CONFIG.feedbackEmail && $('feedbackBtn') && $('feedback')) wireFeedback();
+  else if ($('feedbackBtn')) $('feedbackBtn').hidden = true;
+  function wireFeedback() {
+    $('feedbackBtn').addEventListener('click', openFeedback);
+    $('fbText').addEventListener('input', saveFeedback);
+    $('fbSend').addEventListener('click', (e) => {
+      if (feedbackBlank()) { e.preventDefault(); return; }
+      if (e.currentTarget.href.length > F.MAX_URL) {
+        e.preventDefault();
+        refreshFeedback('This is too long to hand to your email app. Tap Copy, then paste it into an email to ' + CONFIG.feedbackEmail + '.');
+        return;
+      }
+      refreshFeedback('Not sent until you tap Send in your email app. If no email opened, tap Copy instead. Your text stays here until you clear it.');
+    });
+    $('fbCopy').addEventListener('click', copyFeedback);
+    $('fbClear').addEventListener('click', () => { $('fbText').value = ''; saveFeedback(); $('fbText').focus(); });
+    $('fbClose').addEventListener('click', () => $('feedback').close());
+  }
 
   // ---------- events ----------
   function commaBox(el, forward) {

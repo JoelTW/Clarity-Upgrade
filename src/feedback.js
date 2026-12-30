@@ -5,7 +5,9 @@
   // Windows browsers silently ignore an email link longer than about 2,000 characters.
   const MAX_URL = 1900;
 
-  function device(ua) {
+  // An iPad calls itself a Mac, but a Mac has no touch screen.
+  function device(ua, touchPoints) {
+    if (/Macintosh/.test(ua || '') && touchPoints > 1) return 'iPhone or iPad';
     const kinds = [[/Android/, 'Android phone or tablet'], [/iPhone|iPad|iPod/, 'iPhone or iPad'], [/Windows/, 'Windows laptop'], [/Macintosh/, 'Mac laptop']];
     const hit = kinds.find(([re]) => re.test(ua || ''));
     return hit ? hit[1] : 'Other device';
