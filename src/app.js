@@ -180,8 +180,8 @@
       '<div>' + CONFIG.components.map((c) => versionRow(c, state.versions[c.id], 'v-', status[c.id])).join('') + '</div>' +
       '</section>' +
       '<section class="card"><h2>Lamp counts</h2>' + viewPhotoBtn('View photo to read the counts') + '<div class="grid2">' +
-      '<div><label for="l1064">1064 nm</label>' + (state.fromPhoto.includes('l1064') ? photoTag('l1064') : '') + '<input type="text" inputmode="numeric" id="l1064" data-field="lamp-l1064" value="' + esc(state.lamps.l1064) + '">' + lampConfirm('l1064') + '</div>' +
-      '<div><label for="l755">755 nm</label>' + (state.fromPhoto.includes('l755') ? photoTag('l755') : '') + '<input type="text" inputmode="numeric" id="l755" data-field="lamp-l755" value="' + esc(state.lamps.l755) + '">' + lampConfirm('l755') + '</div>' +
+      '<div><label for="l1064">1064 nm</label>' + (state.fromPhoto.includes('l1064') ? photoTag('l1064') : '') + '<input type="text" inputmode="numeric" id="l1064" data-field="lamp-l1064" value="' + esc(L.showCount(state.lamps.l1064)) + '">' + lampConfirm('l1064') + '</div>' +
+      '<div><label for="l755">755 nm</label>' + (state.fromPhoto.includes('l755') ? photoTag('l755') : '') + '<input type="text" inputmode="numeric" id="l755" data-field="lamp-l755" value="' + esc(L.showCount(state.lamps.l755)) + '">' + lampConfirm('l755') + '</div>' +
       '</div></section><div id="callout"></div>';
   }
 
@@ -634,7 +634,12 @@
     } else if (f.startsWith('a-')) state.after[f.slice(2)] = v;
     else if (f.startsWith('lamp-')) {
       const id = f.slice(5);
-      state.lamps[id] = v;
+      const typed = L.typeCount(v, e.target.selectionStart, e.inputType === 'deleteContentForward');
+      if (typed.value !== v || typed.caret !== e.target.selectionStart) {
+        e.target.value = typed.value;
+        e.target.setSelectionRange(typed.caret, typed.caret);
+      }
+      state.lamps[id] = typed.value.replace(/,/g, '');
       state.fromPhoto = state.fromPhoto.filter((x) => x !== id);
       if (state.lampsToCheck.includes(id)) {
         state.lampsToCheck = state.lampsToCheck.filter((x) => x !== id); // typed by the tech
