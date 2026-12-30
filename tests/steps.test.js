@@ -79,6 +79,12 @@ test('pulse width replace prompt says Yes to All', () => {
   assert.match(textOf('pulsewidth'), /Yes to All/);
 });
 
+test('pulse width step ends with step 8, restart the device', () => {
+  const ticks = CONFIG.steps.find((s) => s.id === 'pulsewidth').items.filter((i) => i.type === 'tick');
+  assert.equal(ticks.length, 8);
+  assert.equal(ticks[7].text, 'Restart the device.');
+});
+
 test('GUI step goes through the software package folder', () => {
   assert.match(textOf('gui'), /TA260308W-01 Software Package/);
   assert.match(textOf('gui'), /GUI v1\.13 Folder/);

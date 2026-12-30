@@ -100,6 +100,7 @@
           { type: 'tick', text: 'Press the blue back arrows to the root. Open NAND, then the RUN folder.', img: 'img/steps/explorer-nand-run.svg' },
           { type: 'tick', text: 'Press Edit, then Paste.', img: 'img/steps/explorer-run-paste.svg' },
           { type: 'tick', text: 'When asked to replace the files, press "Yes to All".', img: 'img/steps/run-confirm-replace.svg' },
+          { type: 'tick', text: 'Restart the device.' },
         ],
       },
       {
