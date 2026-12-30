@@ -14,6 +14,7 @@
     trash: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg>',
     plus: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     pin: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+    eye: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
     x: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>',
     copy: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   };
@@ -189,15 +190,13 @@
       '<span class="jd-status" id="locateStatus" role="status"></span></div>';
   }
 
-  // The work order line under each step's title. Without work order details it is
-  // only a way into Job details, on Step 1.
-  function woLineHtml(first) {
+  const detailsBtn = () => '<button type="button" class="eye-btn" id="openDetails" aria-label="Job details" title="Job details">' + ICON.eye + '</button>';
+  // The work order line under each step's title, when there are details to show.
+  function woLineHtml() {
     const wo = state.wo || {}, t = (v) => String(v || '').trim();
-    const known = t(wo.number) || t(wo.serial);
-    if (!known && !first) return '';
-    const parts = known ? [t(wo.number) && 'Work order ' + t(wo.number), t(state.city), t(wo.serial)].filter(Boolean) : [];
-    return '<div class="wo-line' + (known ? '' : ' plain') + '">' + (known ? '<span>' + esc(parts.join(' · ')) + '</span> ' : '') +
-      '<button type="button" class="link-btn" id="openDetails">Job details</button></div>';
+    if (!t(wo.number) && !t(wo.serial)) return '';
+    const parts = [t(wo.number) && 'Work order ' + t(wo.number), t(state.city), t(wo.serial)].filter(Boolean);
+    return '<div class="wo-line"><span>' + esc(parts.join(' · ')) + '</span>' + detailsBtn() + '</div>';
   }
   // A wrong product or type warns; it never blocks.
   function woWarnHtml() {
@@ -476,8 +475,10 @@
       '<li class="' + (k < i ? 'past' : k === i ? 'here' : '') + '"' + (k === i ? ' aria-current="step"' : '') + '>' +
       '<span class="dot">' + (k < i ? '✓' : k + 1) + '</span>' + esc(s.title) + '</li>').join('');
 
-    let body = '<div><h1>' + esc(step.title) + '</h1>' + (step.intro ? '<p class="intro">' + esc(step.intro) + '</p>' : '') + '</div>' +
-      woLineHtml(i === 0) + (i === 0 || step.capture === 'summary' ? woWarnHtml() : '');
+    // Without a work order line, Step 1's title carries the way into Job details.
+    const line = woLineHtml(), eye = !line && i === 0;
+    let body = '<div' + (eye ? ' class="with-eye"' : '') + '>' + (eye ? detailsBtn() : '') + '<h1>' + esc(step.title) + '</h1>' + (step.intro ? '<p class="intro">' + esc(step.intro) + '</p>' : '') + '</div>' +
+      line + (i === 0 || step.capture === 'summary' ? woWarnHtml() : '');
     if (step.capture === 'versions') body += jobDetailsHtml() + itemsBody(step) + versionsBody();
     else if (step.capture === 'summary') body += summaryBody();
     else {
@@ -544,7 +545,7 @@
       if ($('b-a-' + c.id)) $('b-a-' + c.id).innerHTML = badgeHtml(as[c.id]);
     }
     const line = document.querySelector('.wo-line');
-    if (line) line.outerHTML = woLineHtml(true);
+    if (line) line.outerHTML = woLineHtml();
     if ($('callout')) $('callout').innerHTML = calloutHtml();
     showHold();
     const { list, i } = current();

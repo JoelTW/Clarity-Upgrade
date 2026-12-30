@@ -31,8 +31,12 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     await tap('');
     c('no link opens My upgrades', await text('h1'), 'My upgrades');
     await page.click('#startJob');
-    c('no link: no work order line', await page.locator('.wo-line:not(.plain)').count(), 0);
+    c('no link: no work order line', await page.locator('.wo-line').count(), 0);
     c('no link: job details can still be opened', await page.isVisible('#openDetails'), true);
+    const eye = () => page.$eval('#openDetails', (b) => [b.textContent.trim(), b.getAttribute('aria-label'), Math.min(b.offsetWidth, b.offsetHeight) >= 44]);
+    c('no link: details button is an icon with a name, big enough to tap', await eye(), ['', 'Job details', true]);
+    c('no link: fits the screen', await fits(), true);
+    await shot('nolink');
     await page.click('#openDetails');
     await page.click('#closeDetails');
     await page.click('#homeBtn');
@@ -43,7 +47,9 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     c('link opens Version check', await text('h1'), 'Version check');
     c('job name is the work order number', await page.inputValue('#jobName'), '00012345');
     c('city is filled in', await page.inputValue('#jobCity'), 'Boston');
-    c('work order line', await text('.wo-line'), 'Work order 00012345 · Boston · C2-0481 Job details');
+    c('no focus box around the page', await page.$eval('#main', (m) => getComputedStyle(m).outlineStyle), 'none');
+    c('work order line', await text('.wo-line'), 'Work order 00012345 · Boston · C2-0481');
+    c('details button is an icon with a name, big enough to tap', await eye(), ['', 'Job details', true]);
     c('no warning', await page.locator('#woWarn').count(), 0);
     c('details are gone from the address', await page.evaluate(() => location.hash), '');
     c('fits the screen', await fits(), true);
@@ -83,7 +89,7 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     c('back to the step', await text('h1'), 'Version check');
     c('focus returns to the button', await page.evaluate(() => document.activeElement.id), 'openDetails');
     c('corrected number renames the job', await page.inputValue('#jobName'), '00012346');
-    c('step shows the correction', await text('.wo-line'), 'Work order 00012346 · Cambridge · C2-9999 Job details');
+    c('step shows the correction', await text('.wo-line'), 'Work order 00012346 · Cambridge · C2-9999');
     c('step warns about the product', await page.isVisible('#woWarn'), true);
     c('warning fits the screen', await fits(), true);
     await shot('warning');
@@ -95,7 +101,7 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     c('last step warns too', await page.isVisible('#woWarn'), true);
     await tap(LINK);
     c('record id still finds the job after the number was corrected', [await text('h1'), (await jobs()).length], ['Copy into Salesforce', 2]);
-    c('corrected values are not overwritten', await text('.wo-line'), 'Work order 00012346 · Cambridge · C2-9999 Job details');
+    c('corrected values are not overwritten', await text('.wo-line'), 'Work order 00012346 · Cambridge · C2-9999');
 
     // Typing a number that passes through the job's own name leaves the name alone.
     await tap('');
@@ -106,7 +112,7 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     await page.click('#closeDetails');
     c('typing a number keeps a similar job name', await page.inputValue('#jobName'), '123');
     await page.fill('#jobCity', 'Vista');
-    c('work order line follows typing', await text('.wo-line'), 'Work order 1234 · Vista Job details');
+    c('work order line follows typing', await text('.wo-line'), 'Work order 1234 · Vista');
 
     // A photo that finishes while Job details is open still says how it went.
     await page.setInputFiles('#scanFile', require('path').join(__dirname, '../fixtures/version-screen.png'));
