@@ -26,6 +26,17 @@ const sections = {
     check('no page errors', errs.length === 0, errs);
     await page.close();
   },
+  async everyPicture(browser) {
+    const CONFIG = require('../../src/data.js');
+    const imgs = [...new Set(CONFIG.steps.flatMap((s) => s.items.map((i) => i.img).filter(Boolean)))];
+    const page = await browser.newPage();
+    await page.goto(base + '/index.html');
+    for (const img of imgs) {
+      const width = await page.evaluate((src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = src; }), img);
+      check(img + ' draws', width > 0, width);
+    }
+    await page.close();
+  },
   async guiConfirm(browser) {
     const low = { ...ok, gui: '1.11' };
     const has = (page) => page.locator('[data-confirm=gui]').count();
