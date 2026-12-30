@@ -22,6 +22,10 @@
       { id: 'hp', short: 'Handpiece', label: 'ML16 Handpiece FW', min: '1.05', match: ['handpiece'], kind: 'fw', backup: true },
     ],
 
+    // Opened from a Salesforce work order: warn when the product or type has none
+    // of these words (capitals don't matter). An empty list means no check.
+    workOrder: { products: ['clarity'], types: [] },
+
     // Lamp counts at or over these add the lamp-change line to FE Resolution.
     lampThresholds: { l1064: 900000, l755: 900000 },
 
