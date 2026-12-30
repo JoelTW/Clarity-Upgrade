@@ -98,16 +98,19 @@ async function main() {
     check('every step picture was opened from its step', never.length === 0, never);
 
     // Same pictures with the server gone: they must come from the offline copy.
-    await page.goto(base);
+    // A new profile, so nothing opened above is already saved.
+    const freshContext = await browser.newContext();
+    const fresh = await freshContext.newPage();
+    await fresh.goto(base);
     // Installing fails if any file on the offline list is missing.
-    const installed = await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 }).then(() => true, () => false);
+    const installed = await fresh.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 }).then(() => true, () => false);
     check('offline copy installs', installed, 'a file on the sw.js list may be missing');
     if (!installed) return;
     await new Promise((r) => { server.close(r); server.closeAllConnections(); });
-    const cdp = await context.newCDPSession(page);
+    const cdp = await freshContext.newCDPSession(fresh);
     await cdp.send('Network.clearBrowserCache');
-    await page.reload();
-    for (const f of stepImages) { const p = await page.evaluate(problemWith, f); check('offline ' + f, !p, p); }
+    await fresh.reload();
+    for (const f of stepImages) { const p = await fresh.evaluate(problemWith, f); check('offline ' + f, !p, p); }
   } finally {
     await browser.close();
     server.close();
