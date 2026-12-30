@@ -49,7 +49,8 @@ and use it every time.
 
 - A link needs `wo` or `id`; otherwise it is ignored.
 - Jobs match on record ID first (first 15 characters), then on number when
-  either side has no ID. Two saved matches: the one touched last.
+  either side has no ID; a job with neither matches on its name. Two saved
+  matches: the one touched last.
 - Values Salesforce failed to fill in (`{!City}`, `null`) count as blank;
   values are cut at 80 characters.
 - Until Joel gives the exact type wording, the type list is empty and only the

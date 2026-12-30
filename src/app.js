@@ -24,7 +24,9 @@
   }
   // ---------- saved jobs ----------
   const J = window.ClarityJobs;
-  const W = window.ClarityWorkOrder;
+  // Right after an update a slow connection can pair this file with an older
+  // guard.js that doesn't load workorder.js; the app then runs without the link.
+  const W = window.ClarityWorkOrder || { parseLink: () => null, warnings: () => [], renameJob: () => {} };
   const JOBS_KEY = 'clarity2.jobs.v1';
   let storageOk = true; // false once a write fails, so the home screen can say so
   function getRaw() { try { return localStorage.getItem(JOBS_KEY); } catch (e) { return null; } }
@@ -65,8 +67,19 @@
   window.addEventListener('storage', (e) => {
     if (e.key !== JOBS_KEY) return;
     jobs = J.parseJobs(getRaw());
-    if (!job) render();
+    if (!job) render(); else catchUp();
   });
+  // The open job was worked on in another tab (each tap on the Salesforce link can
+  // open one): take over the newer copy, so typing here doesn't undo it.
+  function catchUp() {
+    const rec = job && storageOk && J.parseJobs(getRaw()).find((j) => j.id === job.id);
+    if (!rec || rec.updatedAt <= job.updatedAt) return;
+    job = rec;
+    state = Object.assign(fresh(), rec.state);
+    detailsOpen = false;
+    render();
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); });
   function openJob(rec) {
     job = rec;
     detailsOpen = false;
@@ -85,11 +98,13 @@
     if (!link) return false;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* not allowed here */ }
     if (!$('viewer').hidden) closeViewer();
+    if (job && J.isBlank(state, fresh())) dropJob(job.id);
     if (storageOk) jobs = J.parseJobs(getRaw());
     const now = Date.now();
     const rec = W.findJob(jobs, link) || { id: newId(), startedAt: now, updatedAt: now, done: false, state: fresh() };
     openJob(Object.assign({}, rec, { state: W.fillBlanks(rec.state, link) }));
     save();
+    $('main').focus({ preventScroll: true });
     return true;
   }
   function goHome() {
@@ -198,12 +213,15 @@
     ['woSerial', 'Serial number', (s) => s.wo.serial],
     ['woProduct', 'Product', (s) => s.wo.product],
   ];
+  let shownWarn = '', numberWas = '', heldStatus = '';
   function renderDetails() {
     if ($('closeDetails')) return; // already showing: a photo finishing must not interrupt typing
     document.body.classList.remove('home');
     document.body.classList.add('details');
+    numberWas = state.wo.number || '';
+    shownWarn = woWarnHtml();
     $('main').innerHTML = '<div><h1>Job details</h1><p class="intro">Saved on this device only. Changes here do not change Salesforce.</p></div>' +
-      '<div id="woWarnSlot">' + woWarnHtml() + '</div>' +
+      '<div id="woWarnSlot">' + shownWarn + '</div>' +
       '<section class="card">' + DETAILS.map(([id, label, get]) =>
         '<div class="field"><label class="label" for="' + id + '">' + label + '</label>' +
         '<input type="text" id="' + id + '" data-field="' + id + '" autocomplete="off" value="' + esc(get(state)) + '"></div>').join('') + '</section>' +
@@ -212,6 +230,8 @@
   function showDetails(open) {
     detailsOpen = open;
     render(open ? null : 'openDetails');
+    if (!open && heldStatus) setScanStatus(heldStatus);
+    heldStatus = '';
     window.scrollTo(0, 0);
     if (open) $('main').focus({ preventScroll: true });
   }
@@ -523,6 +543,8 @@
       if ($('m-v-' + c.id)) $('m-v-' + c.id).textContent = versionHint(c, state.versions[c.id]);
       if ($('b-a-' + c.id)) $('b-a-' + c.id).innerHTML = badgeHtml(as[c.id]);
     }
+    const line = document.querySelector('.wo-line');
+    if (line) line.outerHTML = woLineHtml(true);
     if ($('callout')) $('callout').innerHTML = calloutHtml();
     showHold();
     const { list, i } = current();
@@ -565,7 +587,8 @@
   function viewPhotoBtn(label) {
     return '<button type="button" class="btn outline small row" data-viewphoto="1"' + (photos[job.id] ? '' : ' hidden') + '>' + ICON.img + esc(label) + '</button>';
   }
-  function setScanStatus(msg) { if ($('scanStatus')) $('scanStatus').textContent = msg; }
+  // While Job details covers the step, the latest message waits until it closes.
+  function setScanStatus(msg) { if ($('scanStatus')) $('scanStatus').textContent = msg; else if (detailsOpen) heldStatus = msg; }
 
   async function onScan(file) {
     if (!window.ClarityOCR) { setScanStatus('Photo reading is not available here. Type the versions in.'); return; }
@@ -646,7 +669,7 @@
         if (state.city !== before) { status(''); return; }
         state.city = city;
         save();
-        if ($('jobCity')) $('jobCity').value = city;
+        for (const id of ['jobCity', 'city']) if ($(id)) $(id).value = city;
         status('');
       } catch (e) { failed(); }
     }, failed, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
@@ -732,20 +755,28 @@
     else if (f === 'jobName') state.jobName = v;
     else if (f === 'city') state.city = v;
     else if (f === 'woNumber') {
-      W.setNumber(state, v);
-      $('jobName').value = state.jobName;
+      state.wo = Object.assign({}, state.wo, { number: v });
     } else if (f === 'woType') state.wo = Object.assign({}, state.wo, { type: v });
     else if (f === 'woSerial') state.wo = Object.assign({}, state.wo, { serial: v });
     else if (f === 'woProduct') state.wo = Object.assign({}, state.wo, { product: v });
     save();
-    if (detailsOpen) { $('woWarnSlot').innerHTML = woWarnHtml(); return; }
+    if (detailsOpen) {
+      const warn = woWarnHtml();
+      if (warn !== shownWarn) $('woWarnSlot').innerHTML = shownWarn = warn; // announced only when it changes
+      return;
+    }
     refreshLive();
     if (f === 'customer' && $('cards')) { $('cards').innerHTML = cardsHtml(L.summaryCards(state, CONFIG)); sizeNotes(); }
   });
 
   $('main').addEventListener('change', (e) => {
     const t = e.target;
-    if (t.dataset.confirm) {
+    if (t.id === 'woNumber') {
+      W.renameJob(state, numberWas);
+      numberWas = state.wo.number || '';
+      $('jobName').value = state.jobName;
+      save();
+    } else if (t.dataset.confirm) {
       const c = CONFIG.components.find((x) => x.id === t.dataset.confirm);
       state.after[c.id] = t.checked ? c.min : '';
       save();

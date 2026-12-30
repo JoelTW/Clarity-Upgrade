@@ -25,15 +25,17 @@
   const text = (v) => (typeof v === 'string' ? v.trim() : '');
   const woOf = (state) => (state && state.wo) || {};
 
-  // The saved job for this work order. The record id decides when both have one
-  // (its first 15 characters; 18 is the same id with a checksum), else the number.
+  // The saved job for this work order: by record id (its first 15 characters; 18
+  // is the same id with a checksum), else by number when either side has no id. A
+  // job with neither may have been named with the number by hand.
   function findJob(jobs, link) {
-    const hit = (j) => {
-      const wo = woOf(j.state), id = text(wo.id);
-      if (id && link.id) return id.slice(0, 15) === link.id.slice(0, 15);
-      return !!link.number && text(wo.number) === link.number;
+    const newest = (hit) => jobs.filter(hit).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    const idOf = (j) => text(woOf(j.state).id).slice(0, 15), id = link.id.slice(0, 15);
+    const sameNumber = (j) => {
+      if (id && idOf(j)) return false;
+      return (text(woOf(j.state).number) || (idOf(j) ? '' : text((j.state || {}).jobName))) === link.number;
     };
-    return jobs.filter(hit).sort((a, b) => b.updatedAt - a.updatedAt)[0] || null;
+    return (id && newest((j) => idOf(j) === id)) || (link.number && newest(sameNumber)) || null;
   }
 
   // The link fills in blanks only; what the tech typed stays.
@@ -43,11 +45,9 @@
     return Object.assign({}, state, { wo, jobName: text(state.jobName) || wo.number, city: text(state.city) || link.city });
   }
 
-  // A corrected number also corrects the job name, if that was the number.
-  function setNumber(state, value) {
-    const was = woOf(state).number || '';
-    if ((state.jobName || '') === was) state.jobName = value;
-    state.wo = Object.assign({}, state.wo, { number: value });
+  // After the number changed from `was`: the job name follows, if it was that number.
+  function renameJob(state, was) {
+    if (text(state.jobName) === text(was)) state.jobName = text(woOf(state).number);
   }
 
   // CONFIG.workOrder lists the words to look for; an empty list means no check.
@@ -60,7 +60,7 @@
     return out;
   }
 
-  const api = { parseLink, findJob, fillBlanks, setNumber, warnings };
+  const api = { parseLink, findJob, fillBlanks, renameJob, warnings };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityWorkOrder = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

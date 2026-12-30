@@ -32,7 +32,7 @@
 - `parseLink(hash: string) -> null | { id, number, type, city, serial, product }` (strings)
 - `findJob(jobs, link) -> job | null`
 - `fillBlanks(state, link) -> state` (new object)
-- `setNumber(state, value) -> void`
+- `renameJob(state, was) -> void`, after `state.wo.number` changed
 - `warnings(state, config) -> string[]`
 - `CONFIG.workOrder = { products: ['clarity'], types: [] }`
 

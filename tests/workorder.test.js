@@ -57,6 +57,18 @@ test('findJob picks the job touched last, and copes with old jobs', () => {
   assert.equal(W.findJob([job('c', undefined), job('d', {})], link), null);
 });
 
+test('findJob prefers a record id match over a newer number match', () => {
+  const jobs = [job('a', { id: ID }, 1), job('b', { number: '00012345' }, 9)];
+  assert.equal(W.findJob(jobs, W.parseLink(LINK)).id, 'a');
+});
+
+test('findJob finds a job the tech had named with the number', () => {
+  const named = { id: 'n', startedAt: 1, updatedAt: 1, state: { jobName: ' 00012345 ' } };
+  assert.equal(W.findJob([named], W.parseLink(LINK)).id, 'n');
+  named.state.wo = { number: '999' };
+  assert.equal(W.findJob([named], W.parseLink(LINK)), null, 'its own number wins over its name');
+});
+
 test('fillBlanks fills a new job and names it by work order number', () => {
   const s = W.fillBlanks(blank(), W.parseLink(LINK));
   assert.equal(s.jobName, '00012345');
@@ -77,12 +89,12 @@ test('fillBlanks works on a job saved before work orders existed', () => {
   assert.equal(W.fillBlanks(old, W.parseLink(LINK)).wo.number, '00012345');
 });
 
-test('setNumber corrects the job name only when the name was that number', () => {
-  const a = Object.assign(blank(), { jobName: '123', wo: { number: '123' } });
-  W.setNumber(a, '124');
-  assert.deepEqual([a.jobName, a.wo.number], ['124', '124']);
-  const b = Object.assign(blank(), { jobName: 'Oak Hill', wo: { number: '123' } });
-  W.setNumber(b, '124');
+test('renameJob corrects the job name only when the name was that number', () => {
+  const a = Object.assign(blank(), { jobName: '123', wo: { number: '124' } });
+  W.renameJob(a, '123');
+  assert.equal(a.jobName, '124');
+  const b = Object.assign(blank(), { jobName: 'Oak Hill', wo: { number: '124' } });
+  W.renameJob(b, '123');
   assert.equal(b.jobName, 'Oak Hill');
 });
 
