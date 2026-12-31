@@ -759,11 +759,14 @@
     sendWaiting();
   }
   function loadSender() {
+    try { const raw = localStorage.getItem(SENDER_KEY); if (raw) showSender(raw); } catch (e) { /* unavailable: keep what is typed */ }
+  }
+  function showSender(raw) {
     let who = null;
-    try { who = JSON.parse(localStorage.getItem(SENDER_KEY)); } catch (e) { return; } // unavailable or damaged
-    if (!who) return;
-    if (typeof who.name === 'string') $('fbName').value = who.name;
-    if (typeof who.email === 'string') $('fbEmail').value = who.email;
+    try { who = JSON.parse(raw); } catch (e) { /* damaged */ }
+    const text = (v) => (typeof v === 'string' ? v : '');
+    $('fbName').value = text(who && who.name);
+    $('fbEmail').value = text(who && who.email);
   }
   function saveSender() {
     const who = { name: $('fbName').value.trim(), email: $('fbEmail').value.trim() };
@@ -794,6 +797,7 @@
   }
   const post = (data) => F.send(data, window.fetch.bind(window));
   const inFlight = new Set();
+  const mayTry = (item, reconnected) => F.due(item, Date.now()) || (reconnected && item.why === 'offline');
   // One try for one saved item: 'sent', 'offline', 'busy' or 'refused', or
   // undefined when this or another tab has it in hand.
   async function trySend(id, reconnected) {
@@ -801,7 +805,7 @@
     inFlight.add(id);
     const run = async (lock) => {
       const item = lock !== null && readQueue().find((x) => x.id === id);
-      if (!item || !(F.due(item, Date.now()) || (reconnected && item.why === 'offline'))) return undefined;
+      if (!item || !mayTry(item, reconnected)) return undefined;
       if (navigator.onLine === false) return 'offline'; // nothing left the device, so no wait
       const result = await post(item.payload);
       writeQueue((list) => (result === 'sent' ? list.filter((x) => x.id !== id) : list.map((x) => (x.id === id ? F.failed(x, Date.now(), result) : x))));
@@ -814,8 +818,9 @@
   async function sendWaiting(reconnected) {
     const note = waitingNote();
     let sent = false;
-    for (const { id } of readQueue()) {
-      const result = await trySend(id, reconnected);
+    for (const item of readQueue()) {
+      if (!mayTry(item, reconnected)) continue;
+      const result = await trySend(item.id, reconnected);
       if (result === 'sent') sent = true;
       if (result === 'offline') break; // the rest would wait out the same silence; this one now waits, so they get their turn
     }
@@ -875,6 +880,8 @@
     $('fbSend').addEventListener('click', sendFeedback);
     $('fbClear').addEventListener('click', () => { $('fbText').value = ''; saveFeedback(); $('fbText').focus(); });
     $('fbClose').addEventListener('click', () => $('feedback').close());
+    // Changed or emptied in another tab: this one must not send, or save, the old ones.
+    window.addEventListener('storage', (e) => { if (e.key === SENDER_KEY) showSender(e.newValue); });
     writeQueue((list) => list); // deletes month-old ones
     const retry = () => { if (!document.hidden) sendWaiting(); };
     window.addEventListener('online', () => sendWaiting(true));

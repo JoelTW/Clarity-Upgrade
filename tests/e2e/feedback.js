@@ -108,9 +108,16 @@ const [base, shots] = process.argv.slice(2);
     await page.click('[data-open]');
     await page.click('#feedbackBtn');
     c('remembered after a restart', await sender(), ['Sam Lee', 'tech@example.com']);
+    const tab = await ctx.newPage(); // another tab with the box open
+    await tab.goto(base + '/index.html');
+    await tab.click('#feedbackBtn');
+    c('other tab has them too', await tab.inputValue('#fbName'), 'Sam Lee');
     await page.fill('#fbName', '');
     await page.fill('#fbEmail', '');
     c('emptied: forgotten', await page.evaluate(() => localStorage.getItem('clarity2.feedback.sender.v1')), null);
+    await tab.waitForTimeout(200);
+    c('forgotten in the other tab too', [await tab.inputValue('#fbName'), await tab.inputValue('#fbEmail')], ['', '']);
+    await tab.close();
     await page.evaluate(() => localStorage.setItem('clarity2.feedback.sender.v1', '{"name":5'));
     await page.reload();
     await page.click('[data-open]');
@@ -202,7 +209,8 @@ const [base, shots] = process.argv.slice(2);
     await page.click('#fbSend');
     await said(/saved on this device/);
     mode = 'ok';
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    // Right behind another check of the same message, which must not hide it.
+    await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('online')); });
     await emptied();
     c('a new connection skips the wait', got[got.length - 1].message.startsWith('captive'), true);
 
@@ -215,7 +223,7 @@ const [base, shots] = process.argv.slice(2);
     c('app closed while sending: kept', await queue(), 1);
     mode = 'ok';
     await waited();
-    await page.addInitScript(() => { if (sessionStorage.noLocks) Object.defineProperty(navigator, 'locks', { value: undefined }); });
+    await page.addInitScript(() => { if (location.protocol !== 'about:' && sessionStorage.noLocks) Object.defineProperty(navigator, 'locks', { value: undefined }); });
     await page.evaluate(() => { sessionStorage.noLocks = '1'; });
     await page.reload();
     await emptied();
