@@ -28,11 +28,13 @@ const ok = (name, pass) => { if (!pass) bad++; console.log(pass ? 'ok  ' : 'FAIL
       await page.waitForTimeout(100);
       await page.evaluate(() => scrollTo(0, 1e6));
       ok(name + ' ' + view + ' marked when scrolled, fits', await marked());
+      if (view === 'lamps' || view === 'followup') ok(name + ' ' + view + ' leads with the work order number', /^Work order \d+$/.test(await page.locator('#follow b').first().textContent()));
       if (view === 'jobs') {
         await page.locator('#rows button').first().click();
         ok(name + ' job window marked', (await page.textContent('#dlg')).includes('DEMO') && await page.isVisible('#dlg'));
         await page.click('#close');
       }
+      if (view === 'followup' || view === 'limits') { await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: `/tmp/demo-${name}-${view}.png` }); }
       await page.click('#back');
     }
     await page.click('#bymap');

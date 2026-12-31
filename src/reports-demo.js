@@ -43,7 +43,7 @@ const drawLamps=()=>{const s=$('lamps'),W=s.clientWidth;if(!W)return;const L=2,X
 const rows=()=>{const q=st.q.trim().toLowerCase(),r=list.filter(j=>!q||(j.wo+' '+j.sn+' '+j.city+' '+areaOf(j.metro)).toLowerCase().includes(q));
  $('count').textContent=r.length?pl(r.length,'job')+', newest first':'No job matches that search.';
  $('rows').innerHTML=r.map(j=>`<tr><td><button data-j="${J.indexOf(j)}">${j.wo}</button></td><td>${j.city}</td><td class="wide">${j.sn}</td><td class="wide">${date(j.at)}</td><td class="r${due(j)?' hot':''}">${num(top(j))}</td><td>${status(j)}</td></tr>`).join('')};
-const item=(j,label)=>`<li><button data-j="${J.indexOf(j)}"><b>${j.city}</b><em>${label}</em><span>Work order ${j.wo}</span><span>${date(j.at)}</span></button></li>`;
+const item=(j,label)=>`<li><button data-j="${J.indexOf(j)}"><b>Work order ${j.wo}</b><em>${label}</em><span>${j.city}</span><span>${date(j.at)}</span></button></li>`;
 const VIEWS=['overview','versions','lamps','followup','jobs','limits'],view=()=>VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
 const draw=()=>{const v=view();list=J.filter(j=>j.age<+st.period&&(!st.area||j.area===st.area));
  const total=list.length,done=list.filter(j=>!j.open),lamps=list.filter(due).sort((a,b)=>top(b)-top(a)),soon=list.filter(near).length,fails=list.filter(j=>j.fail),late=list.filter(stale),f=[...fails,...late];
@@ -71,6 +71,6 @@ $('tiles').addEventListener('click',e=>{if(e.target.closest('[href="#jobs"]')){$
 for(const k of['period','area'])$(k).addEventListener('change',e=>{st[k]=e.target.value;draw()});
 $('q').addEventListener('input',e=>{st.q=e.target.value;rows()});addEventListener('hashchange',()=>{$('dlg').close();draw();scrollTo(0,0);$('title').focus({preventScroll:true})});$('close').addEventListener('click',()=>$('dlg').close());
 document.addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(b){tip();open(J[b.dataset.j])}else if(e.target===$('dlg'))$('dlg').close()});
-document.addEventListener('pointermove',e=>{const c=e.target.closest?.('circle[data-k]'),w=e.target.closest?.('[data-t]');tip(e,c?`${J[c.dataset.j].city}: ${num(J[c.dataset.j][c.dataset.k])}`:w?w.dataset.t:'')});
+document.addEventListener('pointermove',e=>{const c=e.target.closest?.('circle[data-k]'),w=e.target.closest?.('[data-t]');tip(e,c?`Work order ${J[c.dataset.j].wo}, ${J[c.dataset.j].city}: ${num(J[c.dataset.j][c.dataset.k])}`:w?w.dataset.t:'')});
 draw();const ro=new ResizeObserver(()=>{drawLamps();drawMap()});ro.observe($('lamps'));ro.observe($('map'));
 })();
