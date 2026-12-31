@@ -66,8 +66,7 @@ async function main() {
     const errors = [], dialogs = [], missing = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });
-    const GEO = 'https://api.bigdatacloud.net/';
-    page.on('request', (r) => { if (/^(https?|wss?):/.test(r.url()) && !r.url().startsWith(base) && !r.url().startsWith(GEO)) missing.push(r.url()); });
+    page.on('request', (r) => { if (/^(https?|wss?):/.test(r.url()) && !r.url().startsWith(base)) missing.push(r.url()); });
     page.on('response', (r) => { if (r.status() === 404 && !/favicon/.test(r.url())) missing.push(r.url()); });
     // A tap in Salesforce opens the app fresh; nothing is saved from the last one.
     const tap = async (hash) => {
@@ -120,15 +119,15 @@ async function main() {
       check(name + ': City box holds it as text', [await page.inputValue('#jobCity'), await damage(page)], [text, CLEAN]);
     }
 
-    // The card is drawn again when a location lookup ends after Done.
-    await page.route(GEO + '**', async (r) => { await new Promise((d) => setTimeout(d, 400)); return r.fulfill({ json: { city: 'Vista', principalSubdivisionCode: 'US-CA', countryCode: 'US' } }); });
+    // Picking a town from the pin draws over link text, then the card is drawn again.
     await tap(linkOf(ATTACKS['image error']));
     await page.click('#openDetails');
     await page.fill('#jobName', ATTACKS['image error'] + '!');
     await page.click('#locateBtn');
+    await page.click('.town >> text=Vista, CA');
     await page.click('#closeDetails');
     await page.waitForFunction(() => /Vista/.test(document.querySelector('.wo-text').textContent));
-    check('card redrawn after a location lookup: nothing runs', await damage(page), CLEAN);
+    check('card redrawn after picking a town: nothing runs', await damage(page), CLEAN);
 
     // The app is already open: the link arrives as a # change.
     await tap('');

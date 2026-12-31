@@ -124,34 +124,31 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     await edit({ woNumber: '1234' });
 
     // The location pin works from Job details.
-    let geo = 'ok';
-    await ctx.route('**/api.bigdatacloud.net/**', async (r) => {
-      if (geo !== 'ok') await new Promise((d) => setTimeout(d, 700));
-      return geo === 'fail' ? r.abort() : r.fulfill({ json: { city: 'Vista', principalSubdivisionCode: 'US-CA', countryCode: 'US' } });
-    });
     await page.click('#openDetails');
     await page.click('#locateBtn');
-    await page.waitForFunction(() => document.getElementById('city').value !== '');
-    c('pin fills the city', /^Vista/.test(await page.inputValue('#city')), true);
+    await page.waitForSelector('.town');
     await shot('details-pin');
+    await page.locator('.town').first().click();
+    c('pin fills the city', await page.inputValue('#city'), 'Vista, CA');
     await page.click('#closeDetails');
-    c('card shows the city from the pin', /^123 · Vista/.test((await lines())[1]), true);
+    c('card shows the city from the pin', /^123 · Vista, CA/.test((await lines())[1]), true);
 
-    // A lookup that ends after Done: the card updates, or says why not.
+    // A position that arrives after Done: nothing changes, or the card says why not.
     const pinThenDone = async (how) => {
-      geo = 'ok';
       await edit({ city: '' });
-      geo = how;
+      await page.evaluate((h) => {
+        navigator.geolocation.getCurrentPosition = (ok, err) => setTimeout(() => h === 'fail' ? err({ code: 2 }) : ok({ coords: { latitude: 33.2, longitude: -117.2, accuracy: 20 } }), 400);
+      }, how);
       await page.click('#openDetails');
       await page.click('#locateBtn');
       await page.click('#closeDetails');
+      await page.waitForTimeout(700);
     };
     await pinThenDone('slow');
-    await page.waitForFunction(() => /Vista/.test(document.querySelector('.wo-text').textContent));
-    c('late city: focus stays on the eye icon', await page.evaluate(() => document.activeElement.id), 'openDetails');
+    c('late position: card stays as it was', [/Vista/.test(await text('.wo-text')), await text('#locateStatus')], [false, '']);
+    c('late position: focus stays on the eye icon', await page.evaluate(() => document.activeElement.id), 'openDetails');
     await pinThenDone('fail');
-    await page.waitForFunction(() => document.getElementById('locateStatus').textContent, null, { timeout: 5000 }).catch(() => {});
-    c('failed lookup says so on the card', await text('#locateStatus'), "Couldn't find the city. Type it instead.");
+    c('failed location says so on the card', await text('#locateStatus'), "Couldn't find the city. Type it instead.");
 
     // A photo that finishes while Job details is open still says how it went.
     await page.setInputFiles('#scanFile', require('path').join(__dirname, '../fixtures/version-screen.png'));

@@ -184,11 +184,12 @@
   // Optional job name and city (Step 1 only); the pin fills City from the phone's location.
   const pinBtn = () => '<button type="button" class="jd-loc" id="locateBtn" aria-label="Use my location" title="Use my location">' + ICON.pin + '</button>';
   const pinStatus = () => '<span class="jd-status" id="locateStatus" role="status"></span>';
+  const townList = () => '<div class="towns" id="cityList" role="group" aria-label="Towns to pick from" hidden></div><span class="sr" id="cityCount" role="status"></span>';
   function jobDetailsHtml() {
     return '<div class="jd">' +
       '<label class="jd-f"><span class="sr">Job name, optional</span><input type="text" id="jobName" data-field="jobName" autocomplete="off" placeholder="Job name (optional)" value="' + esc(state.jobName) + '"></label>' +
-      '<label class="jd-f jd-city"><span class="sr">City, optional</span><input type="text" id="jobCity" data-field="city" autocomplete="address-level2" placeholder="City (optional)" value="' + esc(state.city) + '">' +
-      pinBtn() + '</label>' + pinStatus() + '</div>';
+      '<label class="jd-f jd-city"><span class="sr">City, optional</span><input type="text" id="jobCity" data-field="city" autocomplete="off" placeholder="City (optional)" value="' + esc(state.city) + '">' +
+      pinBtn() + '</label>' + pinStatus() + townList() + '</div>';
   }
 
   const detailsBtn = () => '<button type="button" class="eye-btn" id="openDetails" aria-label="Job details" title="Job details">' + ICON.eye + '</button>';
@@ -229,7 +230,8 @@
       '<section class="card">' + DETAILS.map(([id, label, get]) =>
         '<div class="field"><label class="label" for="' + id + '">' + label + '</label>' +
         '<div class="jd-f' + (id === 'city' ? ' jd-city' : '') + '"><input type="text" id="' + id + '" data-field="' + id + '" autocomplete="off" value="' + esc(get(state)) + '">' +
-        (id === 'city' ? pinBtn() + '</div>' + pinStatus() : '</div>') + '</div>').join('') + '</section>' +
+        (id === 'city' ? pinBtn() + '</div>' + pinStatus() + townList() : '</div>') + '</div>').join('') + '</section>' +
+      '<p class="credit">Town names: <a href="https://www.geonames.org" target="_blank" rel="noopener noreferrer">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>' +
       '<div class="row-end"><button type="button" class="btn primary" id="closeDetails">Done</button></div>';
   }
   function showDetails(open) {
@@ -651,39 +653,71 @@
     } catch (e) { return file; }
   }
 
-  // ---------- location ----------
-  // Only on a tap: the phone's position -> a city name from BigDataCloud's free
-  // client-side lookup. Only the city text is kept; a late answer for a job the
-  // tech has left is dropped.
-  const GEO_URL = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
+  // ---------- location and town list ----------
+  // The town list is on the device (cities.txt), so the position never leaves
+  // it, and only the town the tech picks is kept.
+  let towns = null;
+  function loadTowns() {
+    if (!towns) {
+      towns = fetch('cities.txt').then((r) => { if (!r.ok) throw new Error('towns ' + r.status); return r.text(); })
+        .then((t) => window.ClarityCities.parse(t));
+      towns.catch(() => { towns = null; }); // try again next time
+    }
+    return towns;
+  }
+  const cityBox = () => $('jobCity') || $('city');
+  const locateStatus = (msg) => { if ($('locateStatus')) $('locateStatus').textContent = msg; };
+  function showTowns(labels) {
+    const el = $('cityList');
+    if (!el) return;
+    el.innerHTML = labels.map((t) => '<button type="button" class="town" data-town="' + esc(t) + '">' + esc(t) + '</button>').join('');
+    el.hidden = !labels.length;
+    $('cityCount').textContent = '';
+  }
+  async function suggestTowns() {
+    locateStatus('');
+    const typed = state.city;
+    try {
+      const list = await loadTowns();
+      const box = cityBox();
+      if (box && document.activeElement === box && box.value === typed) {
+        const found = window.ClarityCities.suggest(list, typed);
+        showTowns(found);
+        $('cityCount').textContent = found.length ? found.length + (found.length === 1 ? ' town' : ' towns') + ' to pick from. Down arrow to choose.' : '';
+      }
+    } catch (e) { showTowns([]); } // typing works without suggestions
+  }
+  function pickTown(label) {
+    state.city = label;
+    save();
+    cityBox().value = label;
+    showTowns([]);
+    locateStatus('');
+    // Back to the pin, not the box, so a phone's keyboard stays away.
+    $('locateBtn').focus();
+  }
+  let locating = 0;
   function locateCity() {
-    const startedIn = job && job.id;
-    const status = (msg) => { if (job && job.id === startedIn && $('locateStatus')) $('locateStatus').textContent = msg; };
-    const failed = () => status("Couldn't find the city. Type it instead.");
-    if (!navigator.geolocation) { failed(); return; }
-    status('Finding city…');
+    const startedIn = job && job.id, turn = ++locating;
     const before = state.city; // a city the tech types meanwhile wins
+    const mine = () => turn === locating && job && job.id === startedIn;
+    const failed = () => { if (mine() && state.city === before) locateStatus("Couldn't find the city. Type it instead."); };
+    showTowns([]);
+    if (!navigator.geolocation) { failed(); return; }
+    locateStatus('Finding closest towns…');
+    const list = loadTowns();
+    list.catch(() => {}); // handled below, once there is a position
     navigator.geolocation.getCurrentPosition(async (pos) => {
       try {
-        const q = '?latitude=' + pos.coords.latitude + '&longitude=' + pos.coords.longitude + '&localityLanguage=en';
-        const res = await fetch(GEO_URL + q);
-        if (!res.ok) throw new Error('lookup ' + res.status);
-        const city = L.cityFromGeocode(await res.json());
-        if (!city) throw new Error('no city');
-        if (!job || job.id !== startedIn) return;
-        if (state.city !== before) { status(''); return; }
-        state.city = city;
-        save();
-        for (const id of ['jobCity', 'city']) if ($(id)) $(id).value = city;
-        const line = document.querySelector('.wo-line');
-        if (line) {
-          const focused = line.contains(document.activeElement);
-          line.outerHTML = woLineHtml();
-          if (focused) $('openDetails').focus();
-        }
-        status('');
+        const near = window.ClarityCities.nearest(await list, pos.coords.latitude, pos.coords.longitude);
+        if (!mine()) return;
+        if (state.city !== before) return;
+        if (!cityBox()) { locateStatus(''); return; } // Job details was closed: nowhere to pick
+        const off = pos.coords.accuracy > 5000 ? 'This device only gave a rough location, within about ' + Math.round(pos.coords.accuracy / 1609) + ' miles. ' : '';
+        locateStatus(near.length ? off + 'Closest towns. Pick one:' : 'No US town found nearby. Type the city.');
+        showTowns(near.map((t) => t.label));
       } catch (e) { failed(); }
-    }, failed, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+    }, failed, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   }
 
   // ---------- copy ----------
@@ -933,7 +967,7 @@
     else if (f.startsWith('comment-')) state.comments[f.slice(8)] = v;
     else if (f === 'customer') state.customer = v;
     else if (f === 'jobName') state.jobName = v;
-    else if (f === 'city') state.city = v;
+    else if (f === 'city') { state.city = v; suggestTowns(); }
     else if (f === 'woNumber') {
       state.wo = Object.assign({}, state.wo, { number: v });
     } else if (f === 'woType') state.wo = Object.assign({}, state.wo, { type: v });
@@ -987,6 +1021,8 @@
       showDetails(true);
     } else if (b.id === 'closeDetails') {
       showDetails(false);
+    } else if (b.dataset.town) {
+      pickTown(b.dataset.town);
     } else if (b.id === 'locateBtn') {
       locateCity();
     } else if (b.dataset.viewphoto && photos[job.id]) {
@@ -1011,6 +1047,22 @@
     }
   });
 
+  $('main').addEventListener('focusin', (e) => { if (e.target.dataset.field === 'city') loadTowns().catch(() => {}); });
+  // Tapping a town must not take focus from the box first, which would close the list.
+  $('main').addEventListener('pointerdown', (e) => { if (e.target.closest('.town')) e.preventDefault(); });
+  $('main').addEventListener('focusout', (e) => {
+    const to = e.relatedTarget;
+    if (e.target.dataset.field === 'city' && !(to && to.closest('.towns, .jd-loc')) && !$('cityList').hidden) { showTowns([]); locateStatus(''); }
+  });
+  $('main').addEventListener('keydown', (e) => {
+    const all = [...document.querySelectorAll('#cityList .town')], at = all.indexOf(e.target);
+    if (!all.length || (at < 0 && e.target !== cityBox() && e.target.id !== 'locateBtn')) return;
+    if (e.key === 'Escape') { showTowns([]); locateStatus(''); if (at >= 0) cityBox().focus(); }
+    else if (e.key === 'ArrowDown') (all[at + 1] || all[at]).focus();
+    else if (e.key === 'ArrowUp' && at >= 0) (all[at - 1] || cityBox()).focus();
+    else return;
+    e.preventDefault();
+  });
   $('backBtn').addEventListener('click', () => go(-1));
   $('nextBtn').addEventListener('click', () => go(1));
   $('viewerClose').addEventListener('click', closeViewer);

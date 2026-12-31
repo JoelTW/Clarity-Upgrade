@@ -345,17 +345,6 @@
     });
   }
 
-  // A reverse-geocode answer (BigDataCloud client API) -> "City, ST" in the US,
-  // "City, Region" elsewhere, '' when there is no place name.
-  function cityFromGeocode(r) {
-    if (!r || typeof r !== 'object') return '';
-    const place = clean(r.city) || clean(r.locality);
-    if (!place) return '';
-    const code = clean(r.principalSubdivisionCode);
-    const region = r.countryCode === 'US' && code.includes('-') ? code.split('-')[1] : clean(r.principalSubdivision);
-    return region ? place + ', ' + region : place;
-  }
-
   // The new GUI version only shows after a restart, so its confirmation sits on
   // the first step that sends the tech back into service mode after the
   // password setup: the ICD step for 134A customers, otherwise Pulse width.
@@ -436,7 +425,7 @@
   const api = {
     parseVersion, compareVersions, checkVersions, bothDigits, extractVersions, extractLampCounts, combineReadings, combineScored, extractVersionsScored, allFound, lampCountsFromWords, mergeOcr,
     conditions, visibleSteps, lampFlags, toCount, showCount, typeCount,
-    buildValues, renderLines, summaryCards, missingLabel, lineFlags, cityFromGeocode, settingsSvg, guiConfirmStepId,
+    buildValues, renderLines, summaryCards, missingLabel, lineFlags, settingsSvg, guiConfirmStepId,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityLogic = api;

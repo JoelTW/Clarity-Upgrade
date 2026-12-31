@@ -10,12 +10,13 @@
     document.body.innerHTML = '<main style="padding:24px;font-family:system-ui,sans-serif"><p>This page is not available.</p></main>';
     return;
   }
-  const scripts = ['data.js', 'logic.js', 'jobs.js', 'workorder.js', 'feedback.js', 'ocr.js', 'app.js'];
+  const scripts = ['data.js', 'logic.js', 'jobs.js', 'workorder.js', 'cities.js', 'feedback.js', 'ocr.js', 'app.js'];
   (function next(i) {
     if (i >= scripts.length) return;
     const s = document.createElement('script');
     s.src = scripts[i];
     s.onload = () => next(i + 1);
+    s.onerror = () => next(i + 1); // one file that can't load must not stop the app
     document.body.appendChild(s);
   })(0);
 })();
