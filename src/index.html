@@ -16,7 +16,10 @@
 <header class="top">
   <div class="top-row">
     <span class="brand">Clarity II upgrade</span>
+    <div class="top-links">
+    <button type="button" id="feedbackBtn" class="link-btn" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3.5A8 8 0 1 1 21 12Z"/></svg><span>Feedback</span></button>
     <button type="button" id="homeBtn" class="link-btn">My jobs <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h14M7 12h14M7 18h14M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+    </div>
   </div>
   <div class="progress-meta"><strong id="stepCount"></strong><span id="stepTitle"></span></div>
   <div class="bar" aria-hidden="true"><div id="barFill"></div></div>
@@ -40,6 +43,22 @@
   <div class="viewer-body" id="viewerBody"><img id="viewerImg" alt=""></div>
   <div class="viewer-hint">Tap the photo to zoom in or out.</div>
 </div>
+
+<dialog id="feedback" class="feedback" aria-labelledby="fbTitle">
+  <h2 id="fbTitle">Send feedback</h2>
+  <p class="muted">Goes to the app team through Web3Forms, an outside service. Please leave out customer details.</p>
+  <label class="label" for="fbText">What should we know?</label>
+  <textarea id="fbText" rows="4" maxlength="5000"></textarea>
+  <label class="label" for="fbEmail">Your email, if you'd like a reply</label>
+  <input type="email" id="fbEmail" autocomplete="email" placeholder="Optional">
+  <p class="muted" id="fbAbout">We add some helpful information. No job details are included.</p>
+  <p class="fb-status" id="fbStatus" role="status"></p>
+  <div class="fb-actions">
+    <button type="button" class="btn primary" id="fbSend">Send</button>
+    <button type="button" class="btn outline" id="fbClear">Clear</button>
+    <button type="button" class="btn outline" id="fbClose">Close</button>
+  </div>
+</dialog>
 
 <script src="guard.js"></script>
 </body>

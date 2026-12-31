@@ -14,6 +14,12 @@
   'use strict';
 
   const CONFIG = {
+    // Shown in feedback emails. Raise it together with VERSION in sw.js.
+    appVersion: 'v14',
+    // Web3Forms access key for the Feedback button. It is made to be public: it only
+    // lets someone send to the inbox it was created for.
+    feedbackKey: 'de015857-c18c-4a10-bd8b-57fa3576a2b7',
+
     // `backup`: when this one is low, the setup files are saved before upgrading.
     components: [
       { id: 'gui', short: 'GUI', label: 'ML GUI', min: '1.13', match: ['gui'], pattern: /\bsw\s*ver\b|\bgu[il1|t]\b/, kind: 'gui' },

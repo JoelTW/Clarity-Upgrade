@@ -6,13 +6,19 @@ FE Resolution, Software Asset Revision, and the lamp-count chatter post)
 ready to copy and paste. Works on phone and laptop, installs to the home
 screen, and works offline once loaded.
 
-**Proof of concept for internal testing.** Nothing is sent anywhere: job
-values stay in the browser on that device, and photos are read on the device.
+**Proof of concept for internal testing.** Job values are never sent anywhere:
+they stay in the browser on that device, and photos are read on the device.
 Saved jobs are deleted after 30 days untouched.
 
 The site is public. Search engines are asked not to index it (robots meta
 tag), and `src/guard.js` turns away browsers that say they are bots, but the
 files themselves can still be requested by anyone with the URL.
+
+The Feedback button sends the typed text, an optional reply address, the screen
+name, the sections in view, app version and kind of device to Web3Forms, which
+emails it. It never sends job details. `feedbackKey` in `src/data.js` is that
+service's access key and is made to be public. Without a connection the feedback
+waits on the device.
 
 ## Editing the workflow
 
@@ -44,7 +50,7 @@ Browser walk-throughs (need Playwright + Chrome), each taking the base URL:
 `walk.js` (a full job, phone and laptop), `digits.js` (1.2 asks for 1.20 or
 1.02), `firmware.js` (setup file backup),
 `workorder.js` (opening from a work order link), `scan.js`, `offline.js` (reload and
-scan offline), `bot.js` (bots are turned away), and `real.js <url> photos...`
+scan offline), `bot.js` (bots are turned away), `feedback.js` (the Feedback box), and `real.js <url> photos...`
 (scan real Service-screen photos; they are kept out of the repo because they
 show device ids).
 
