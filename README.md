@@ -6,17 +6,19 @@ FE Resolution, Software Asset Revision, and the lamp-count chatter post)
 ready to copy and paste. Works on phone and laptop, installs to the home
 screen, and works offline once loaded.
 
-**Proof of concept for internal testing.** The app sends nothing itself: job
-values stay in the browser on that device, and photos are read on the device.
+**Proof of concept for internal testing.** Job values are never sent anywhere:
+they stay in the browser on that device, and photos are read on the device.
 Saved jobs are deleted after 30 days untouched.
 
 The site is public. Search engines are asked not to index it (robots meta
 tag), and `src/guard.js` turns away browsers that say they are bots, but the
 files themselves can still be requested by anyone with the URL.
 
-The Feedback button opens the device's own email app with the typed text, the
-screen name, the sections in view, app version and kind of device, never job details. Its address is
-`feedbackEmail` in `src/data.js`, which is public like the rest of the site.
+The Feedback button sends the typed text, an optional reply address, the screen
+name, the sections in view, app version and kind of device to Web3Forms, which
+emails it. It never sends job details. `feedbackKey` in `src/data.js` is that
+service's access key and is made to be public. Without a connection the feedback
+waits on the device.
 
 ## Editing the workflow
 

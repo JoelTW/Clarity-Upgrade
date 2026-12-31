@@ -724,13 +724,13 @@
   // ---------- feedback ----------
   // The box sits outside #main, so a render behind it never touches the typing.
   const F = window.ClarityFeedback;
-  const FEEDBACK_KEY = 'clarity2.feedback.v1';
-  let about = null; // the facts added to the email, fixed when the box opens: the screen the tech was on
+  const FEEDBACK_KEY = 'clarity2.feedback.v1'; // the text being typed
+  const QUEUE_KEY = 'clarity2.feedback.queue.v1'; // sent by the tech, waiting for a connection
+  let about = null; // the facts added to the message, fixed when the box opens: the screen the tech was on
   const feedbackMail = () => F.compose(Object.assign({ text: $('fbText').value }, about));
   function refreshFeedback(msg) {
     $('fbStatus').textContent = msg || '';
     if (msg) $('fbStatus').scrollIntoView({ block: 'nearest' }); // short screens
-    $('fbSend').href = F.mailto(CONFIG.feedbackEmail, feedbackMail());
   }
   // Titles and numbered lines on the page, which all come from data.js, not the job.
   function sectionsShowing() {
@@ -765,36 +765,58 @@
     refreshFeedback('Type your feedback first.');
     return true;
   }
-  async function copyFeedback() {
-    if (feedbackBlank()) return;
-    try {
-      await navigator.clipboard.writeText(feedbackMail().body);
-      refreshFeedback('Copied. Paste it into an email to ' + CONFIG.feedbackEmail + '.');
-    } catch (e) {
-      $('fbText').focus();
-      $('fbText').select();
-      refreshFeedback('Copy was blocked here. The text is selected: copy it, then email it to ' + CONFIG.feedbackEmail + '.');
+  let sending = false;
+  async function sendFeedback() {
+    if (sending || feedbackBlank()) return;
+    if (!$('fbEmail').checkValidity()) {
+      $('fbEmail').focus();
+      refreshFeedback('Check the email address, or leave it blank.');
+      return;
     }
+    const text = $('fbText').value;
+    const data = F.payload(CONFIG.feedbackKey, feedbackMail(), $('fbEmail').value);
+    // What was handed over leaves the box, unless the tech has typed something new since.
+    const done = (msg) => { if ($('fbText').value === text) { $('fbText').value = ''; saveFeedback(); } refreshFeedback(msg); };
+    sending = true;
+    refreshFeedback('Sending…');
+    const result = await F.send(data, window.fetch.bind(window));
+    sending = false;
+    if (result === 'sent') { done('Sent. Thank you!'); sendQueue(); }
+    else if (result === 'refused') refreshFeedback('The feedback service did not accept this, so it was not sent. Your text is still here.');
+    else if (writeQueue((list) => list.concat([{ id: newId(), at: Date.now(), payload: data }]))) done('No connection to the feedback service. This is saved on this device and will be sent when the app is open with a connection.');
+    else refreshFeedback("No connection, and this browser can't save it, so it was not sent. Your text is still here.");
+  }
+  // Every change re-reads storage first, so feedback saved in another tab survives.
+  function readQueue() { try { return F.parseQueue(localStorage.getItem(QUEUE_KEY), Date.now()); } catch (e) { return []; } }
+  function writeQueue(change) {
+    const list = change(readQueue());
+    try { if (list.length) localStorage.setItem(QUEUE_KEY, JSON.stringify(list)); else localStorage.removeItem(QUEUE_KEY); return true; } catch (e) { return false; }
+  }
+  // Only one tab sends at a time, or the same feedback would go twice.
+  function sendQueue() {
+    if (!readQueue().length || !navigator.locks) return;
+    navigator.locks.request('clarity2-feedback', { ifAvailable: true }, async (lock) => {
+      if (!lock) return;
+      for (const item of readQueue()) {
+        const result = await F.send(item.payload, window.fetch.bind(window));
+        if (result === 'later') return;
+        // Refused ones stay for another try: the service may be over its monthly limit.
+        if (result === 'sent') writeQueue((list) => list.filter((x) => x.id !== item.id));
+      }
+    }).catch(() => {});
   }
   // Right after an update a slow connection can pair this file with older ones;
   // the app then runs without the Feedback button.
-  if (F && CONFIG.feedbackEmail && $('feedbackBtn') && $('feedback')) wireFeedback();
+  if (F && CONFIG.feedbackKey && $('feedbackBtn') && $('feedback')) wireFeedback();
   else if ($('feedbackBtn')) $('feedbackBtn').hidden = true;
   function wireFeedback() {
     $('feedbackBtn').addEventListener('click', openFeedback);
     $('fbText').addEventListener('input', saveFeedback);
-    $('fbSend').addEventListener('click', (e) => {
-      if (feedbackBlank()) { e.preventDefault(); return; }
-      if (e.currentTarget.href.length > F.MAX_URL) {
-        e.preventDefault();
-        refreshFeedback('This is too long to hand to your email app. Tap Copy, then paste it into an email to ' + CONFIG.feedbackEmail + '.');
-        return;
-      }
-      refreshFeedback('Not sent until you tap Send in your email app. If no email opened, tap Copy instead. Your text stays here until you clear it.');
-    });
-    $('fbCopy').addEventListener('click', copyFeedback);
+    $('fbSend').addEventListener('click', sendFeedback);
     $('fbClear').addEventListener('click', () => { $('fbText').value = ''; saveFeedback(); $('fbText').focus(); });
     $('fbClose').addEventListener('click', () => $('feedback').close());
+    window.addEventListener('online', sendQueue);
+    sendQueue();
   }
 
   // ---------- events ----------

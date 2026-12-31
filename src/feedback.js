@@ -1,9 +1,9 @@
-// The feedback email: pure helpers, no DOM. Nothing here sends anything; the
-// link opens the device's own email app and the tech taps Send there.
+// Feedback: builds the message and hands it to the form service (Web3Forms), which
+// emails it. No DOM, no storage; the only network call is send().
 (function (root) {
   'use strict';
-  // Windows browsers silently ignore an email link longer than about 2,000 characters.
-  const MAX_URL = 1900;
+  const URL = 'https://api.web3forms.com/submit';
+  const MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 
   // An iPad calls itself a Mac, but a Mac has no touch screen.
   function device(ua, touchPoints) {
@@ -39,12 +39,40 @@
     };
   }
 
-  function mailto(to, mail) {
-    const enc = (s) => encodeURIComponent(s.replace(/\r?\n/g, '\r\n'));
-    return 'mailto:' + to + '?subject=' + enc(mail.subject) + '&body=' + enc(mail.body);
+  function payload(key, mail, email) {
+    const out = { access_key: key, from_name: 'Clarity II app', subject: mail.subject, message: mail.body };
+    if (email.trim()) out.email = email.trim(); // the service makes this the reply-to
+    return out;
   }
 
-  const api = { MAX_URL, device, showing, compose, mailto };
+  // 'sent'     the service confirmed it
+  // 'later'    no connection, no answer, or the service is busy: worth trying again
+  // 'refused'  the service said no
+  async function send(data, fetchFn, ms = 15000) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), ms);
+    try {
+      const res = await fetchFn(URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(data), signal: stop.signal });
+      if (res.status === 429 || res.status >= 500) return 'later';
+      if (!res.ok) return 'refused';
+      return (await res.json()).success === true ? 'sent' : 'refused';
+    } catch (e) {
+      return 'later'; // includes an answer that isn't the service's, like a Wi-Fi sign-in page
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Feedback waiting for a connection: [{ id, at, payload }]. Dropped after 30 days, like jobs.
+  function parseQueue(raw, now) {
+    let list;
+    try { list = JSON.parse(raw); } catch (e) { return []; }
+    if (!Array.isArray(list)) return [];
+    return list.filter((x) => x && typeof x.id === 'string' && x.payload && typeof x.payload === 'object' && now - x.at <= MAX_AGE);
+  }
+
+  const api = { device, showing, compose, payload, send, parseQueue };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityFeedback = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,6 +1,21 @@
 # In-app feedback by email
 
-Status: approved by Joel, 2026-12-30.
+Status: approved by Joel, 2026-12-30. Sending changed the same evening from the
+email app to a form service; "Sending" below replaces what the rest says about
+the email app, the address and Copy.
+
+**Sending (Joel, 2026-12-30: "use that free for 250 emails service")**
+- Send posts the feedback to Web3Forms, which emails it to Joel. The access key in
+  `src/data.js` is made to be public; Joel's address is no longer in the app.
+- An optional "Your email, if you'd like a reply" box becomes the reply-to.
+- No connection, a busy service or a server error: the feedback is kept on the
+  device and sent when the app is next open with a connection. After 30 days it is
+  dropped, like saved jobs.
+- Refused by the service: the text stays in the box and the tech is told.
+- "Sent" is shown only when the service confirms it. If an answer is lost on the
+  way, the feedback is sent again: a duplicate is better than a lost one.
+- The box says it goes through an outside service and asks techs to leave out
+  customer details.
 
 **Why:** Joel is piloting the app with techs and wants what they notice to reach
 their inbox without anyone having to look up an address.

@@ -52,14 +52,41 @@ test('showing keeps long titles and long lists short', () => {
   assert.ok(F.showing(many, [{ n: 7, top: 1, bottom: 9 }], 0, 900).length <= 200);
 });
 
-test('mailto carries special characters unchanged, with email line breaks', () => {
-  const mail = F.compose(Object.assign({ text: 'A&B = 100% #1? + "x"\nsecond line 👍' }, about));
-  const url = F.mailto('joel@example.com', mail);
-  assert.ok(url.startsWith('mailto:joel@example.com?subject='));
-  assert.ok(!url.includes('+') && !url.includes('#'));
-  const get = (k) => decodeURIComponent(url.match(new RegExp('[?&]' + k + '=([^&]*)'))[1]);
-  assert.equal(get('subject'), mail.subject);
-  assert.equal(get('body'), mail.body.replace(/\n/g, '\r\n'));
+const mail = { subject: 'Clarity II app feedback: X', body: 'text' };
+test('payload carries the key, the text and the reply address only when given', () => {
+  assert.deepEqual(F.payload('KEY', mail, ' '), { access_key: 'KEY', from_name: 'Clarity II app', subject: mail.subject, message: 'text' });
+  assert.equal(F.payload('KEY', mail, ' tech@example.com ').email, 'tech@example.com');
+});
+
+test('send says sent only when the service confirms it', async () => {
+  const answer = (status, json) => async () => ({ ok: status < 300, status, json: async () => { if (json === undefined) throw new Error('not json'); return json; } });
+  const send = (fetchFn) => F.send({ message: 'x' }, fetchFn, 50);
+  assert.equal(await send(answer(200, { success: true })), 'sent');
+  assert.equal(await send(answer(200, { success: false })), 'refused');
+  assert.equal(await send(answer(200, undefined)), 'later', 'a Wi-Fi sign-in page, not the service');
+  assert.equal(await send(answer(400, { success: false })), 'refused');
+  assert.equal(await send(answer(403, undefined)), 'refused');
+  assert.equal(await send(answer(429, { success: false })), 'later');
+  assert.equal(await send(answer(500, undefined)), 'later');
+  assert.equal(await send(async () => { throw new TypeError('Failed to fetch'); }), 'later');
+  assert.equal(await send((url, o) => new Promise((_, no) => o.signal.addEventListener('abort', () => no(new Error('aborted'))))), 'later', 'no answer in time');
+});
+
+test('send posts JSON to the service', async () => {
+  let got;
+  await F.send({ message: 'A&B 👍' }, async (url, o) => { got = [url, o.method, o.headers['Content-Type'], JSON.parse(o.body).message]; return { ok: true, status: 200, json: async () => ({ success: true }) }; });
+  assert.deepEqual(got, ['https://api.web3forms.com/submit', 'POST', 'application/json', 'A&B 👍']);
+});
+
+test('parseQueue drops damaged and month-old entries', () => {
+  const DAY = 864e5, now = 100 * DAY, ok = { id: 'a', at: now - DAY, payload: { message: 'x' } };
+  assert.deepEqual(F.parseQueue(JSON.stringify([ok, { id: 'b', at: now - 31 * DAY, payload: {} }, null, { id: 'c' }]), now), [ok]);
+  for (const bad of [null, 'nope', '{}']) assert.deepEqual(F.parseQueue(bad, now), []);
+});
+
+test('no email address in the app files', () => {
+  for (const f of ['data.js', 'app.js', 'feedback.js', 'index.html']) assert.ok(!/[\w.]+@[\w-]+\.(com|org|net)/.test(src(f)), f);
+  assert.match(CONFIG.feedbackKey, /^[0-9a-f-]{36}$/);
 });
 
 test('the app version matches the service worker, and offline covers every script', () => {

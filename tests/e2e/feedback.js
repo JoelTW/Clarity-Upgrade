@@ -1,5 +1,6 @@
-// The Feedback box: on every screen, builds the right email, never includes job
-// details, keeps the draft, and works offline.
+// The Feedback box: on every screen, sends the right text once, never includes job
+// details, keeps the draft, and holds feedback until there is a connection.
+// A stand-in answers for the form service; nothing real is sent.
 // Run: node tests/e2e/feedback.js http://localhost:8080 [shotsDir]
 // ONLY=phone, narrow or laptop runs one screen size, so the three can run side by side.
 const { launch } = require('./browser');
@@ -14,38 +15,49 @@ const [base, shots] = process.argv.slice(2);
   };
   for (const [label, width] of [['phone', 390], ['narrow', 320], ['laptop', 1280]].filter(([l]) => !process.env.ONLY || l === process.env.ONLY)) {
     const ctx = await browser.newContext({ viewport: { width, height: 860 }, deviceScaleFactor: shots ? 2 : 1 });
-    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
     const page = await ctx.newPage();
     page.setDefaultTimeout(5000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const c = (name, got, want) => check(label + ': ' + name, got, want);
     const isOpen = () => page.$eval('#feedback', (d) => d.open);
-    const body = async () => decodeURIComponent((await page.getAttribute('#fbSend', 'href')).split('&body=')[1]);
+    // The stand-in form service: `mode` picks its answer, `got` is what arrived.
+    let mode = 'ok';
+    const got = [];
+    await ctx.route('https://api.web3forms.com/**', async (r) => {
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
+      if (mode === 'down') return r.abort('internetdisconnected');
+      got.push(r.request().postDataJSON());
+      if (mode === 'slow') await new Promise((ok) => setTimeout(ok, 400));
+      if (mode === 'refuse') return r.fulfill({ status: 400, headers, json: { success: false } });
+      return r.fulfill({ status: 200, headers, json: { success: true } });
+    });
+    const said = (re) => page.waitForFunction((t) => new RegExp(t).test(document.getElementById('fbStatus').textContent), re.source);
+    // Sends what is in the box (or an x) and gives back the message that arrived.
+    const body = async () => {
+      if (!(await page.inputValue('#fbText')).trim()) await page.fill('#fbText', 'x');
+      const n = got.length;
+      await page.click('#fbSend');
+      await said(/Sent/);
+      return got.length === n + 1 ? got[n].message : 'SENT ' + (got.length - n) + ' TIMES';
+    };
+    const queue = (p = page) => p.evaluate(() => JSON.parse(localStorage.getItem('clarity2.feedback.queue.v1') || '[]').length);
     const status = () => page.textContent('#fbStatus');
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-    // Record the link instead of handing it to an email app.
-    const watch = () => page.evaluate(() => { window.opened = []; window.addEventListener('click', (e) => {
-      const a = e.target.closest('a[href^="mailto:"]');
-      if (a && !e.defaultPrevented) { window.opened.push(a.href); e.preventDefault(); }
-    }); });
-    const opened = () => page.evaluate(() => window.opened.length);
-
     await page.goto(base + '/index.html');
     await page.waitForSelector('#main h1');
-    await watch();
     c('home: header fits', await fits(), true);
     c('button has a name and is big enough to tap', await page.$eval('#feedbackBtn', (b) => [b.textContent.trim(), b.offsetWidth >= 44 && b.offsetHeight >= 44]), ['Feedback', true]);
     await page.click('#feedbackBtn');
     c('opens with the text box focused', await page.evaluate(() => document.activeElement.id), 'fbText');
     c('home is named in the email', (await body()).includes('Screen: My upgrades'), true);
-    c('goes to Joel', (await page.getAttribute('#fbSend', 'href')).split('?')[0], 'mailto:joel.walker@iqvia.com');
-    c('a simple line instead of the details', await page.textContent('#fbAbout'), 'We added some helpful information to the email. No job details are included.');
+    c('a simple line instead of the details', await page.textContent('#fbAbout'), 'We add some helpful information. No job details are included.');
 
     // Blank is held back.
     await page.fill('#fbText', '  \n');
     await page.click('#fbSend');
-    c('blank opens nothing', [await opened(), await status()], [0, 'Type your feedback first.']);
+    c('blank sends nothing', [got.length, await status()], [1, 'Type your feedback first.']);
     await page.keyboard.press('Escape');
     c('Escape closes', await isOpen(), false);
     c('focus returns to the button', await page.evaluate(() => document.activeElement.id), 'feedbackBtn');
@@ -59,7 +71,6 @@ const [base, shots] = process.argv.slice(2);
       localStorage.setItem('clarity2.jobs.v1', JSON.stringify(jobs));
     });
     await page.reload();
-    await watch();
     await page.click('[data-open]');
     await page.click('#openDetails');
     await page.fill('#jobName', 'SECRETNAME');
@@ -67,32 +78,74 @@ const [base, shots] = process.argv.slice(2);
     c('job: header fits', await fits(), true);
     await page.click('#feedbackBtn');
     await page.fill('#fbText', 'Lamp count & photo\nmisread 50% #2');
-    c('email has the text, the step and nothing from the job', (await body()).split('\r\n').slice(0, 5),
-      ['Lamp count & photo', 'misread 50% #2', '', '---', 'Screen: Step 1 of 8, Version check']);
-    c('no job details', /SECRET|0WO55/.test(decodeURIComponent(await page.getAttribute('#fbSend', 'href'))), false);
     c('box fits', await page.$eval('#feedback', (d) => d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().right <= innerWidth), true);
     if (shots) await page.screenshot({ path: shots + '/feedback-' + label + '.png' });
-    await page.click('#fbSend');
-    c('opens the email app once', await opened(), 1);
-    c('says it is not sent yet', /tap Send/.test(await status()), true);
-    await page.click('#fbCopy');
-    await page.waitForFunction(() => /Copied/.test(document.getElementById('fbStatus').textContent));
-    c('copy takes the same text', (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, ''), (await body()).replace(/\r/g, ''));
+    c('email has the text, the step and nothing from the job', (await body()).split('\n').slice(0, 5),
+      ['Lamp count & photo', 'misread 50% #2', '', '---', 'Screen: Step 1 of 8, Version check']);
+    c('no job details', /SECRET|0WO55/.test(JSON.stringify(got)), false);
+    c('sent: box and draft are empty', await page.evaluate(() => [document.getElementById('fbText').value, localStorage.getItem('clarity2.feedback.v1')]), ['', null]);
+    c('no reply address unless given', 'email' in got[got.length - 1], false);
 
-    // Clipboard blocked: the text is selected for a manual copy.
-    await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
-    await page.click('#fbCopy');
-    await page.waitForFunction(() => /selected/.test(document.getElementById('fbStatus').textContent));
-    c('blocked copy selects the text', await page.$eval('#fbText', (t) => t.selectionEnd - t.selectionStart === t.value.length), true);
-
-    // Too long for an email link.
-    await page.fill('#fbText', 'long text '.repeat(300));
+    // Reply address: checked, then passed on.
+    await page.fill('#fbText', 'x');
+    await page.fill('#fbEmail', 'not an address');
+    const before = got.length;
     await page.click('#fbSend');
-    c('too long opens nothing and offers Copy', [await opened(), /Copy/.test(await status())], [1, true]);
+    c('bad reply address is held back', [got.length - before, /email address/.test(await status())], [0, true]);
+    await page.fill('#fbEmail', 'tech@example.com');
+    await body();
+    c('reply address is passed on', got[got.length - 1].email, 'tech@example.com');
+
+    // Two taps while it is on its way.
+    mode = 'slow';
+    await page.fill('#fbText', 'once');
+    await page.evaluate(() => { const b = document.getElementById('fbSend'); b.click(); b.click(); });
+    await said(/Sent/);
+    c('two taps send once', got.filter((g) => g.message.startsWith('once')).length, 1);
+    // Typing the next one while the last is on its way keeps the new text.
+    await page.fill('#fbText', 'first');
+    await page.click('#fbSend');
+    await page.fill('#fbText', 'second');
+    await said(/Sent/);
+    c('text typed while sending is kept', await page.inputValue('#fbText'), 'second');
+
+    // Refused: the text stays and nothing waits.
+    mode = 'refuse';
+    await page.click('#fbSend');
+    await said(/not sent/);
+    c('refused: text stays', [await page.inputValue('#fbText'), await queue()], ['second', 0]);
+
+    // No connection: kept, then sent once when back, with a second tab open too.
+    mode = 'down';
+    await page.click('#fbSend');
+    await said(/saved on this device/);
+    c('no connection: kept, box is empty', [await queue(), await page.inputValue('#fbText')], [1, '']);
+    const other = await ctx.newPage();
+    await other.goto(base + '/index.html');
+    await other.waitForSelector('#main h1');
+    c('still no connection: still kept', await queue(other), 1);
+    mode = 'slow';
+    const n0 = got.length;
+    await Promise.all([page, other].map((p) => p.evaluate(() => window.dispatchEvent(new Event('online')))));
+    await page.waitForFunction(() => !localStorage.getItem('clarity2.feedback.queue.v1'));
+    await page.waitForTimeout(600);
+    c('back online: sent once', got.slice(n0).map((g) => g.message.split('\n')[0]), ['second']);
+    await other.close();
+    mode = 'ok';
+
+    // This browser won't save: the text must not be lost.
+    mode = 'down';
+    await page.fill('#fbText', 'precious');
+    await page.evaluate(() => { window.realSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('full'); }; });
+    await page.click('#fbSend');
+    await said(/not sent/);
+    c('cannot save: text stays', await page.inputValue('#fbText'), 'precious');
+    await page.evaluate(() => { Storage.prototype.setItem = window.realSet; });
+    mode = 'ok';
 
     // The section: scrolled down a long step, and on a step with no section titles.
     await page.fill('#fbText', 'x');
-    c('sections of step 1', /\r\nShowing: .*Versions/.test(await body()), true);
+    c('sections of step 1', /\nShowing: .*Versions/.test(await body()), true);
     await page.click('#fbClose');
     for (const [k, v] of [['gui', '1.06'], ['sys', '1.01'], ['mfc', '1.01'], ['hp', '1.01']]) await page.fill('#v-' + k, v);
     await page.click('#nextBtn');
@@ -100,14 +153,14 @@ const [base, shots] = process.argv.slice(2);
       window.scrollBy(0, h.getBoundingClientRect().top - document.querySelector('.top').getBoundingClientRect().bottom + 60); });
     const b = await page.locator('#feedbackBtn').boundingBox(); // page.click() would scroll the page first
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    const seen = (await body()).match(/Screen: (.*)\r\nShowing: (.*)\r\n/) || [];
+    const seen = (await body()).match(/Screen: (.*)\nShowing: (.*)\n/) || [];
     c('step number and title', seen[1], 'Step 2 of 10, Firmware upgrade');
     c('starts at the section scrolled to, with its lines', [/^H\.Setup; /.test(seen[2]), /; lines \d+ to \d+$/.test(seen[2])], [true, true]);
     if (shots) await page.screenshot({ path: shots + '/feedback-section-' + label + '.png' });
     await page.click('#fbClose');
     await page.click('#nextBtn');
     await page.click('#feedbackBtn');
-    c('step without section titles gives the lines', /Showing: lines 1 to \d+\r\n/.test(await body()), true);
+    c('step without section titles gives the lines', /Showing: lines 1 to \d+\n/.test(await body()), true);
     // Every later step, at three scroll positions: each section named is in view,
     // and nothing typed into the job gets in.
     const wrong = [];
@@ -122,7 +175,7 @@ const [base, shots] = process.argv.slice(2);
         await page.evaluate((k) => window.scrollTo(0, k * document.documentElement.scrollHeight), at);
         const b = await page.locator('#feedbackBtn').boundingBox();
         await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-        const mail = await body(), list = ((mail.match(/Showing: (.*)\r\n/) || [])[1] || '').split('; ');
+        const mail = await body(), list = ((mail.match(/Showing: (.*)\n/) || [])[1] || '').split('; ');
         looked++;
         const gone = await page.evaluate((names) => {
           const from = document.querySelector('.top').getBoundingClientRect().bottom, to = document.querySelector('.bottom').getBoundingClientRect().top;
@@ -145,7 +198,9 @@ const [base, shots] = process.argv.slice(2);
     c('job kept its own data', (await page.textContent('.wo-line')).includes('SECRETNAME'), true);
     await page.click('#openDetails, .wo-line button');
     await page.click('#feedbackBtn');
+    c('draft is still there on another screen', await page.inputValue('#fbText'), 'keep me');
     c('job details screen is named', (await body()).includes('Screen: Job details'), true);
+    await page.fill('#fbText', 'keep me');
     await page.reload();
     await page.click('#feedbackBtn');
     c('draft survives a reload', await page.inputValue('#fbText'), 'keep me');
@@ -161,7 +216,7 @@ const [base, shots] = process.argv.slice(2);
     await page.waitForSelector('.wo-line');
     await page.fill('#fbText', 'x');
     c('email names the screen the box was opened on', (await body()).includes('Screen: My upgrades'), true);
-    c('no section on My upgrades', (await body()).includes('Showing:'), false);
+    c('no section on My upgrades', got[got.length - 1].message.includes('Showing:'), false);
 
     // Short screens (landscape, keyboard open): the message is scrolled into view.
     await page.setViewportSize({ width: 640, height: 300 });
@@ -173,21 +228,31 @@ const [base, shots] = process.argv.slice(2);
     }), true);
     await page.setViewportSize({ width, height: 860 });
 
-    // Offline.
+    // Really offline, app reopened offline, then opened again with a connection.
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.reload();
+    mode = 'down';
     await ctx.setOffline(true);
     await page.reload();
     await page.click('#feedbackBtn');
     await page.fill('#fbText', 'typed offline');
-    c('works offline', (await body()).startsWith('typed offline'), true);
+    await page.click('#fbSend');
+    await said(/saved on this device/);
+    await page.reload();
+    await page.waitForSelector('#main h1');
+    c('offline: kept across a restart', await queue(), 1);
+    mode = 'ok';
+    await ctx.setOffline(false);
+    await page.reload();
+    await page.waitForFunction(() => !localStorage.getItem('clarity2.feedback.queue.v1'));
+    c('sent when the app is opened with a connection', got[got.length - 1].message.startsWith('typed offline'), true);
     c('no page errors', errors, []);
     await ctx.close();
   }
   // A slow connection right after an update can mix old and new files: the app
   // must still open, without the Feedback button if the box can't work.
   const strip = { 'index.html': (s) => s.replace(/<button[^>]*id="feedbackBtn"[\s\S]*?<\/button>/, '').replace(/<dialog[\s\S]*?<\/dialog>/, ''),
-    'guard.js': (s) => s.replace("'feedback.js', ", ''), 'data.js': (s) => s.replace(/\n.*feedbackEmail:.*/, '') };
+    'guard.js': (s) => s.replace("'feedback.js', ", ''), 'data.js': (s) => s.replace(/\n.*feedbackKey:.*/, '') };
   for (const [file, old] of Object.entries(strip)) {
     const ctx = await browser.newContext({ serviceWorkers: 'block' });
     const page = await ctx.newPage();
