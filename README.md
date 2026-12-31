@@ -73,3 +73,7 @@ LICENSE files there). They read version numbers from a photo on the device.
 
 `src/fonts/` holds the Inter font (latin, 400-700) from @fontsource/inter
 5.3.2, under the SIL Open Font License (`LICENSE-Inter.txt`).
+
+`src/cities.txt` is the US town list, from [GeoNames](https://www.geonames.org)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) through the npm package all-the-cities 3.1.0, with some names
+tidied. Rebuild it with `tools/build-cities.js`.

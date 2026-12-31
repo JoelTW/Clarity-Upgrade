@@ -83,28 +83,19 @@ const sections = {
     // location: success
     await ctx.grantPermissions(['geolocation']);
     await ctx.setGeolocation({ latitude: 33.2, longitude: -117.24 });
-    let delay = 0, fail = false;
-    await page.route('**/reverse-geocode-client**', async (route) => {
-      if (delay) await new Promise((r) => setTimeout(r, delay));
-      if (fail) return route.abort();
-      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ city: 'Vista', principalSubdivisionCode: 'US-CA', countryCode: 'US' }) });
+    await page.click('#locateBtn');
+    await page.click('.town >> text=Vista, CA');
+    check('picking a town fills City', (await page.inputValue('#jobCity')) === 'Vista, CA', await page.inputValue('#jobCity'));
+    // a late position after switching jobs is dropped
+    await page.evaluate(() => {
+      const real = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+      navigator.geolocation.getCurrentPosition = (ok, err, o) => real((p) => setTimeout(() => ok(p), 1000), err, o);
     });
-    await page.click('#locateBtn');
-    await page.waitForFunction(() => document.getElementById('jobCity').value === 'Vista, CA', null, { timeout: 8000 }).catch(() => {});
-    check('location fills City', (await page.inputValue('#jobCity')) === 'Vista, CA', await page.inputValue('#jobCity'));
-    // location: lookup fails
-    fail = true; await page.fill('#jobCity', 'Typed');
-    await page.click('#locateBtn');
-    await page.waitForFunction(() => /Couldn/.test(document.getElementById('locateStatus').textContent), null, { timeout: 8000 }).catch(() => {});
-    check('lookup failure leaves City and says so', (await page.inputValue('#jobCity')) === 'Typed' && (await page.textContent('#locateStatus')) === "Couldn't find the city. Type it instead.", await page.textContent('#locateStatus'));
-    // late answer after switching jobs is dropped
-    fail = false; delay = 2000; await page.fill('#jobCity', '');
+    await page.fill('#jobCity', '');
     await page.click('#locateBtn');
     await page.click('#homeBtn'); await page.click('#startJob');
-    await page.waitForTimeout(3000);
-    check('late answer not written into the new job', (await page.inputValue('#jobCity')) === '');
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('clarity2.jobs.v1')).map((j) => j.state.city || ''));
-    check('late answer not written into the old job either', !stored.includes('Vista, CA'), stored);
+    await page.waitForTimeout(2000);
+    check('late position offers nothing in the new job', (await page.inputValue('#jobCity')) === '' && await page.isHidden('#cityList') && (await page.textContent('#locateStatus')) === '');
     await ctx.close();
     // permission refused
     const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -269,13 +260,13 @@ const sections = {
     check('a field focused from below is not hidden under the sticky header', gap >= 0, gap);
     await ctx.grantPermissions(['geolocation']);
     await ctx.setGeolocation({ latitude: 33.2, longitude: -117.24 });
-    await page.route('**/reverse-geocode-client**', async (route) => {
-      await new Promise((r) => setTimeout(r, 1500));
-      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ city: 'Vista', principalSubdivisionCode: 'US-CA', countryCode: 'US' }) });
+    await page.evaluate(() => {
+      const real = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+      navigator.geolocation.getCurrentPosition = (ok, err, o) => real((p) => setTimeout(() => ok(p), 1000), err, o);
     });
     await page.click('#locateBtn');
     await page.fill('#jobCity', 'Oceanside');
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(1500);
     check('a city typed while the lookup runs is kept', (await page.inputValue('#jobCity')) === 'Oceanside', await page.inputValue('#jobCity'));
     await ctx.close();
   },
