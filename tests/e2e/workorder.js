@@ -14,13 +14,19 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : ': got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want)));
   };
   for (const [label, width] of [['phone', 390], ['narrow', 320], ['laptop', 1280]]) {
-    const ctx = await browser.newContext({ viewport: { width, height: 860 } });
+    const ctx = await browser.newContext({ viewport: { width, height: 860 }, geolocation: { latitude: 33.2, longitude: -117.2 }, permissions: ['geolocation'] });
     const page = await ctx.newPage();
     page.setDefaultTimeout(5000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const c = (name, got, want) => check(label + ': ' + name, got, want);
     const text = async (sel) => (await page.textContent(sel)).replace(/\s+/g, ' ').trim();
+    const lines = () => page.$$eval('.wo-line .wo-text > :not(.jd-status)', (els) => els.map((e) => e.textContent));
+    const edit = async (fields) => {
+      await page.click('#openDetails');
+      for (const [id, v] of Object.entries(fields)) await page.fill('#' + id, v);
+      await page.click('#closeDetails');
+    };
     const jobs = () => page.evaluate(() => JSON.parse(localStorage.getItem('clarity2.jobs.v1') || '[]'));
     const shot = (name) => shots && page.screenshot({ path: shots + '/wo-' + name + '-' + label + '.png' });
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
@@ -45,23 +51,23 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     // First tap.
     await tap(LINK);
     c('link opens Version check', await text('h1'), 'Version check');
-    c('job name is the work order number', await page.inputValue('#jobName'), '00012345');
-    c('city is filled in', await page.inputValue('#jobCity'), 'Boston');
+    c('job name is the work order number', (await jobs())[0].state.jobName, '00012345');
+    c('number and city show once, without the boxes', await page.locator('#jobName, #jobCity').count(), 0);
     c('no focus box around the page', await page.$eval('#main', (m) => getComputedStyle(m).outlineStyle), 'none');
-    c('work order line', await text('.wo-line'), 'Work order 00012345 · Boston · C2-0481');
+    c('work order line', await lines(), ['Work order 00012345', 'Boston · S/N C2-0481']);
     c('details button is an icon with a name, big enough to tap', await eye(), ['', 'Job details', true]);
     c('no warning', await page.locator('#woWarn').count(), 0);
     c('details are gone from the address', await page.evaluate(() => location.hash), '');
     c('fits the screen', await fits(), true);
     await shot('start');
     await page.fill('#v-gui', '1.06');
-    await page.fill('#jobCity', 'Cambridge');
+    await edit({ city: 'Cambridge' });
 
     // Second tap returns to it and keeps what was typed.
     await tap(LINK);
     c('same work order: one job', (await jobs()).length, 1);
     c('same work order: versions still there', await page.inputValue('#v-gui'), '1.06');
-    c('same work order: typed city stays', await page.inputValue('#jobCity'), 'Cambridge');
+    c('same work order: typed city stays', (await lines())[1], 'Cambridge · S/N C2-0481');
 
     // The app is already open on another job when the link is tapped.
     await page.click('#homeBtn');
@@ -70,7 +76,7 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     await page.click('#startJob');
     await page.fill('#jobName', 'Other job');
     await page.evaluate((h) => { location.hash = h; }, LINK);
-    await page.waitForFunction(() => document.getElementById('jobName').value === '00012345');
+    await page.waitForSelector('.wo-line');
     c('link while open: goes to its job', await page.inputValue('#v-gui'), '1.06');
     c('link while open: other job is kept', (await jobs()).map((j) => j.state.jobName).sort(), ['00012345', 'Other job']);
 
@@ -88,8 +94,8 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     await page.click('#closeDetails');
     c('back to the step', await text('h1'), 'Version check');
     c('focus returns to the button', await page.evaluate(() => document.activeElement.id), 'openDetails');
-    c('corrected number renames the job', await page.inputValue('#jobName'), '00012346');
-    c('step shows the correction', await text('.wo-line'), 'Work order 00012346 · Cambridge · C2-9999');
+    c('corrected number renames the job', (await jobs()).some((j) => j.state.jobName === '00012346'), true);
+    c('step shows the correction', await lines(), ['Work order 00012346', 'Cambridge · S/N C2-9999']);
     c('step warns about the product', await page.isVisible('#woWarn'), true);
     c('warning fits the screen', await fits(), true);
     await shot('warning');
@@ -101,7 +107,7 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     c('last step warns too', await page.isVisible('#woWarn'), true);
     await tap(LINK);
     c('record id still finds the job after the number was corrected', [await text('h1'), (await jobs()).length], ['Copy into Salesforce', 2]);
-    c('corrected values are not overwritten', await text('.wo-line'), 'Work order 00012346 · Cambridge · C2-9999');
+    c('corrected values are not overwritten', await lines(), ['Work order 00012346', 'Cambridge · S/N C2-9999']);
 
     // Typing a number that passes through the job's own name leaves the name alone.
     await tap('');
@@ -110,9 +116,42 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     await page.click('#openDetails');
     await page.locator('#woNumber').pressSequentially('1234');
     await page.click('#closeDetails');
-    c('typing a number keeps a similar job name', await page.inputValue('#jobName'), '123');
-    await page.fill('#jobCity', 'Vista');
-    c('work order line follows typing', await text('.wo-line'), 'Work order 1234 · Vista');
+    c('typing a number keeps a similar job name', await lines(), ['Work order 1234', '123']);
+    await edit({ woNumber: '', woSerial: 'C2-7' });
+    c('a serial number alone is the title', await lines(), ['S/N C2-7', '123']);
+    await edit({ woSerial: '' });
+    c('without work order details the boxes come back', [await page.locator('.wo-line').count(), await page.inputValue('#jobName')], [0, '123']);
+    await edit({ woNumber: '1234' });
+
+    // The location pin works from Job details.
+    let geo = 'ok';
+    await ctx.route('**/api.bigdatacloud.net/**', async (r) => {
+      if (geo !== 'ok') await new Promise((d) => setTimeout(d, 700));
+      return geo === 'fail' ? r.abort() : r.fulfill({ json: { city: 'Vista', principalSubdivisionCode: 'US-CA', countryCode: 'US' } });
+    });
+    await page.click('#openDetails');
+    await page.click('#locateBtn');
+    await page.waitForFunction(() => document.getElementById('city').value !== '');
+    c('pin fills the city', /^Vista/.test(await page.inputValue('#city')), true);
+    await shot('details-pin');
+    await page.click('#closeDetails');
+    c('card shows the city from the pin', /^123 · Vista/.test((await lines())[1]), true);
+
+    // A lookup that ends after Done: the card updates, or says why not.
+    const pinThenDone = async (how) => {
+      geo = 'ok';
+      await edit({ city: '' });
+      geo = how;
+      await page.click('#openDetails');
+      await page.click('#locateBtn');
+      await page.click('#closeDetails');
+    };
+    await pinThenDone('slow');
+    await page.waitForFunction(() => /Vista/.test(document.querySelector('.wo-text').textContent));
+    c('late city: focus stays on the eye icon', await page.evaluate(() => document.activeElement.id), 'openDetails');
+    await pinThenDone('fail');
+    await page.waitForFunction(() => document.getElementById('locateStatus').textContent, null, { timeout: 5000 }).catch(() => {});
+    c('failed lookup says so on the card', await text('#locateStatus'), "Couldn't find the city. Type it instead.");
 
     // A photo that finishes while Job details is open still says how it went.
     await page.setInputFiles('#scanFile', require('path').join(__dirname, '../fixtures/version-screen.png'));
@@ -130,7 +169,7 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     await tab2.fill('#v-sys', '1.08');
     await tab2.fill('#v-mfc', '1.04');
     await page.waitForTimeout(300);
-    await page.fill('#jobCity', 'Reno');
+    await edit({ city: 'Reno' });
     c('two tabs on one job keep both sets of work', (await jobs()).filter((j) => j.state.wo.number === '555').map((j) => [j.state.versions, j.state.city]),
       [[{ gui: '1.06', sys: '1.08', mfc: '1.04' }, 'Reno']]);
     await tab2.close();
@@ -142,7 +181,7 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     await page.fill('#jobName', 'x');
     await page.fill('#jobName', '');
     await page.evaluate((h) => { location.hash = h; }, TWO);
-    await page.waitForFunction(() => document.getElementById('jobName').value === '555');
+    await page.waitForSelector('.wo-line');
     c('empty job is not left behind', (await jobs()).length, before);
     c('focus moves to the job that opened', await page.evaluate(() => document.activeElement.id), 'main');
 
@@ -163,7 +202,7 @@ const LINK = '#wo=00012345&id=' + ID + '&type=Upgrade&city=Boston&sn=C2-0481&pro
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     await ctx.setOffline(true);
     await tap('#wo=777&product=Clarity%20II');
-    c('works offline', await page.inputValue('#jobName'), '777');
+    c('works offline', await lines(), ['Work order 777']);
     c('no page errors', errors, []);
     await ctx.close();
   }

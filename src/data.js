@@ -15,7 +15,7 @@
 
   const CONFIG = {
     // Shown in feedback emails. Raise it together with VERSION in sw.js.
-    appVersion: 'v12',
+    appVersion: 'v14',
     // Where the Feedback button's email goes. This file is public.
     feedbackEmail: 'joel.walker@iqvia.com',
 

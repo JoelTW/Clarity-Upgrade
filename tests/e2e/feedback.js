@@ -52,7 +52,7 @@ const [base, shots] = process.argv.slice(2);
 
     // In a job, with details that must stay out.
     await page.goto(base + '/index.html#wo=SECRETWO&id=0WO5500000001UZGAY&type=SECRETTYPE&city=SECRETCITY&sn=SECRETSN&product=SECRETPRODUCT');
-    await page.waitForSelector('#jobName');
+    await page.waitForSelector('.wo-line');
     await page.evaluate(() => { // the customer name is typed on the last step
       const jobs = JSON.parse(localStorage.getItem('clarity2.jobs.v1'));
       jobs[0].state.customer = 'SECRETCUSTOMER';
@@ -61,7 +61,9 @@ const [base, shots] = process.argv.slice(2);
     await page.reload();
     await watch();
     await page.click('[data-open]');
+    await page.click('#openDetails');
     await page.fill('#jobName', 'SECRETNAME');
+    await page.click('#closeDetails');
     c('job: header fits', await fits(), true);
     await page.click('#feedbackBtn');
     await page.fill('#fbText', 'Lamp count & photo\nmisread 50% #2');
@@ -140,7 +142,7 @@ const [base, shots] = process.argv.slice(2);
     // Job details screen, then the draft across a reload, then clear.
     await page.fill('#fbText', 'keep me');
     await page.click('#fbClose');
-    c('job kept its own data', await page.inputValue('#jobName'), 'SECRETNAME');
+    c('job kept its own data', (await page.textContent('.wo-line')).includes('SECRETNAME'), true);
     await page.click('#openDetails, .wo-line button');
     await page.click('#feedbackBtn');
     c('job details screen is named', (await body()).includes('Screen: Job details'), true);
@@ -156,7 +158,7 @@ const [base, shots] = process.argv.slice(2);
     if (await page.isVisible('#homeBtn')) await page.click('#homeBtn');
     await page.click('#feedbackBtn');
     await page.evaluate(() => { location.hash = '#wo=777'; });
-    await page.waitForSelector('#jobName');
+    await page.waitForSelector('.wo-line');
     await page.fill('#fbText', 'x');
     c('email names the screen the box was opened on', (await body()).includes('Screen: My upgrades'), true);
     c('no section on My upgrades', (await body()).includes('Showing:'), false);
