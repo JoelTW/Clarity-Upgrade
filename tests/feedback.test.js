@@ -78,6 +78,16 @@ test('send posts JSON to the service', async () => {
   assert.deepEqual(got, ['https://api.web3forms.com/submit', 'POST', 'application/json', 'A&B 👍']);
 });
 
+test('after each failed try the wait grows; having no connection is not a try', () => {
+  const MIN = 6e4, item = { id: 'a', at: 0, payload: {} };
+  assert.equal(F.due(item, 0), true);
+  let x = item, now = 0;
+  const waits = [];
+  for (let k = 0; k < 6; k++) { x = F.failed(x, now); waits.push((x.next - now) / MIN); assert.equal(F.due(x, x.next - 1), false); assert.equal(F.due(x, x.next), true); now = x.next; }
+  assert.deepEqual(waits, [1, 10, 60, 1440, 10080, 10080]);
+  assert.equal(F.due(F.failed(item, 1000), 0), true, 'the clock was set back: try rather than wait forever');
+});
+
 test('parseQueue drops damaged and month-old entries', () => {
   const DAY = 864e5, now = 100 * DAY, ok = { id: 'a', at: now - DAY, payload: { message: 'x' } };
   assert.deepEqual(F.parseQueue(JSON.stringify([ok, { id: 'b', at: now - 31 * DAY, payload: {} }, null, { id: 'c' }]), now), [ok]);

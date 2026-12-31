@@ -65,7 +65,7 @@
     }
   }
 
-  // Feedback waiting for a connection: [{ id, at, payload }]. Dropped after 30 days, like jobs.
+  // Feedback waiting to be sent: [{ id, at, payload, tries, next }]. Dropped after 30 days, like jobs.
   function parseQueue(raw, now) {
     let list;
     try { list = JSON.parse(raw); } catch (e) { return []; }
@@ -73,7 +73,18 @@
     return list.filter((x) => x && typeof x.id === 'string' && x.payload && typeof x.payload === 'object' && now - x.at <= MAX_AGE);
   }
 
-  const api = { device, showing, compose, payload, send, parseQueue };
+  // After a failed try the item waits, longer each time: the try may have got
+  // through with only its answer lost, and must not be emailed over and over.
+  const MIN = 60 * 1000, WAITS = [1, 10, 60, 24 * 60, 7 * 24 * 60].map((m) => m * MIN);
+  const waitOf = (tries) => WAITS[Math.min(tries, WAITS.length) - 1];
+  function failed(item, now) {
+    const tries = (item.tries || 0) + 1;
+    return Object.assign({}, item, { tries, next: now + waitOf(tries) });
+  }
+  // A wait longer than it should be means the clock was changed: try now.
+  const due = (item, now) => !item.next || now >= item.next || item.next - now > waitOf(item.tries || 1);
+
+  const api = { device, showing, compose, payload, send, parseQueue, failed, due };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ClarityFeedback = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -27,13 +27,15 @@ const [base, shots] = process.argv.slice(2);
     await ctx.route('https://api.web3forms.com/**', async (r) => {
       const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
-      if (mode === 'down') return r.abort('internetdisconnected');
+      if (mode === 'down' || r.request().postDataJSON()?.message === 'BLOCKED') return r.abort('internetdisconnected');
       got.push(r.request().postDataJSON());
       if (mode === 'slow') await new Promise((ok) => setTimeout(ok, 400));
       if (mode === 'busy' || r.request().postDataJSON().message.startsWith('BAD')) return r.fulfill({ status: 500, headers, body: '' });
       if (mode === 'refuse') return r.fulfill({ status: 400, headers, json: { success: false } });
       return r.fulfill({ status: 200, headers, json: { success: true } });
     });
+    // As if the wait after a failed try were over.
+    const waited = () => page.evaluate(() => { const k = 'clarity2.feedback.queue.v1', q = JSON.parse(localStorage.getItem(k) || '[]'); q.forEach((x) => { x.next = 0; }); if (q.length) localStorage.setItem(k, JSON.stringify(q)); });
     const said = (re) => page.waitForFunction((t) => new RegExp(t).test(document.getElementById('fbStatus').textContent), re.source);
     // Sends what is in the box (or an x) and gives back the message that arrived.
     const body = async () => {
@@ -110,17 +112,28 @@ const [base, shots] = process.argv.slice(2);
     await said(/Sent/);
     c('text typed while sending is kept', await page.inputValue('#fbText'), 'second');
 
-    // Refused: said so, and kept for another try.
+    // Refused: said so, and the text is back in the box.
     mode = 'refuse';
     await page.click('#fbSend');
-    await said(/did not accept/);
-    c('refused: kept', [await page.inputValue('#fbText'), await queue()], ['', 1]);
+    await said(/not sent/);
+    c('refused: text is back, nothing waits', [await page.inputValue('#fbText'), await queue()], ['second', 0]);
+
+    // Busy: kept, and tried again when the app comes back into view, but not over and over.
+    mode = 'busy';
+    const tries = got.length;
+    await page.click('#fbSend');
+    await said(/isn't answering/);
+    c('busy: kept', [await page.inputValue('#fbText'), await queue()], ['', 1]);
+    for (let k = 0; k < 10; k++) await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForTimeout(200);
+    c('ten returns to the app: no more tries yet', got.length - tries, 1);
     await page.click('#fbClose');
     await page.click('#feedbackBtn');
     c('reopened: says one is waiting', /^1 message is waiting/.test(await status()), true);
     mode = 'ok';
     const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     const emptied = () => page.waitForFunction(() => !localStorage.getItem('clarity2.feedback.queue.v1'));
+    await waited();
     await comeBack();
     await emptied();
     await said(/was sent/);
@@ -132,8 +145,9 @@ const [base, shots] = process.argv.slice(2);
     await page.click('#fbSend');
     await page.click('#fbClose');
     await page.waitForFunction(() => document.getElementById('fbSend').textContent === 'Send');
-    c('busy: kept', await queue(), 1);
+    c('busy, box closed: kept', await queue(), 1);
     mode = 'ok';
+    await waited();
     await page.click('#feedbackBtn');
     await emptied();
     await said(/was sent/);
@@ -147,6 +161,12 @@ const [base, shots] = process.argv.slice(2);
     await said(/Sent/);
     c('good one gets past a bad one', got.filter((g) => g.message.startsWith('good one')).length, 1);
     c('bad one still waits', await queue(), 1);
+    // The same when the bad one looks like a lost connection (a firewall's block page).
+    await page.evaluate(() => localStorage.setItem('clarity2.feedback.queue.v1', JSON.stringify([{ id: 'b', at: Date.now(), payload: { message: 'BLOCKED' } }])));
+    await page.fill('#fbText', 'good two');
+    await page.click('#fbSend');
+    await said(/Sent/);
+    c('good one gets past a blocked one', got.filter((g) => g.message.startsWith('good two')).length, 1);
 
     // App closed while sending; and a browser without locks.
     mode = 'down';
@@ -156,6 +176,7 @@ const [base, shots] = process.argv.slice(2);
     await page.waitForSelector('#main h1');
     c('app closed while sending: kept', await queue(), 1);
     mode = 'ok';
+    await waited();
     await page.addInitScript(() => { if (sessionStorage.noLocks) Object.defineProperty(navigator, 'locks', { value: undefined }); });
     await page.evaluate(() => { sessionStorage.noLocks = '1'; });
     await page.reload();
@@ -173,17 +194,18 @@ const [base, shots] = process.argv.slice(2);
     await page.fill('#fbText', 'second');
 
     // No connection: kept, then sent once when back, with a second tab open too.
-    mode = 'down';
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await ctx.setOffline(true);
+    const n0 = got.length;
     await page.click('#fbSend');
     await said(/saved on this device/);
     c('no connection: kept, box is empty', [await queue(), await page.inputValue('#fbText')], [1, '']);
     const other = await ctx.newPage();
     await other.goto(base + '/index.html');
     await other.waitForSelector('#main h1');
-    c('still no connection: still kept', await queue(other), 1);
+    c('still no connection: still kept, not tried', [await queue(other), got.length], [1, n0]);
     mode = 'slow';
-    const n0 = got.length;
-    await Promise.all([page, other].map((p) => p.evaluate(() => window.dispatchEvent(new Event('online')))));
+    await ctx.setOffline(false); // both tabs hear it at once
     await page.waitForFunction(() => !localStorage.getItem('clarity2.feedback.queue.v1'));
     await page.waitForTimeout(600);
     c('back online: sent once', got.slice(n0).map((g) => g.message.split('\n')[0]), ['second']);

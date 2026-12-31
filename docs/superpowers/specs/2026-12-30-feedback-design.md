@@ -10,9 +10,14 @@ the email app, the address and Copy.
 - An optional "Your email, if you'd like a reply" box becomes the reply-to.
 - Send saves the feedback on the device first, then sends the saved copy, so
   closing the app halfway loses nothing. It is removed once the service confirms.
-- No connection, a busy service or a refusal: it stays saved and the tech is told
-  why. The app tries again when it opens, comes back into view or online, when the
-  box opens, and every 10 minutes. One bad item never holds up the others.
+- No connection or a busy service: it stays saved and the tech is told why. The app
+  tries again when it opens, comes back into view or online, when the box opens,
+  and every minute it is open. Each failed try waits longer than the last (1
+  minute, 10 minutes, 1 hour, 1 day, then weekly), so a message that got through
+  but whose answer was lost can't be emailed over and over. Knowing there is no
+  connection doesn't count as a try. Each message carries a Ref to spot repeats.
+- One message that keeps failing never holds up the others.
+- Refused by the service: the text goes back in the box and the tech is told.
 - The box shows how many are waiting. After 30 days they are deleted, like jobs.
 - "Sent" is shown only when the service confirms it. If an answer is lost on the
   way, the feedback is sent again: a duplicate is better than a lost one.

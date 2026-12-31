@@ -752,7 +752,7 @@
     refreshFeedback(sending ? 'Sending…' : '');
     $('feedback').showModal();
     $('fbText').focus();
-    if (!sending) sendWaiting();
+    sendWaiting();
   }
   function saveFeedback() {
     const v = $('fbText').value;
@@ -777,32 +777,37 @@
     return n ? (n === 1 ? '1 message is' : n + ' messages are') + ' waiting to be sent. The app keeps trying while it is open.' : '';
   }
   const post = (data) => F.send(data, window.fetch.bind(window));
-  // Sends what is saved; gives back each one's result by id. One tab at a time, or
-  // the same feedback would go twice: `wait` for the other tab, or leave it to it.
-  function sendQueue(wait) {
+  const inFlight = new Set();
+  // One try for one saved item: 'sent', 'offline', 'busy' or 'refused', or
+  // undefined when this or another tab has it in hand.
+  async function trySend(id) {
+    if (inFlight.has(id)) return undefined;
+    inFlight.add(id);
     const run = async (lock) => {
-      const results = {};
-      if (lock === null) return results;
-      for (const { id, payload } of readQueue()) {
-        results[id] = await post(payload);
-        if (results[id] === 'sent') writeQueue((list) => list.filter((x) => x.id !== id));
-        if (results[id] === 'offline') break; // the rest would wait out the same silence
-      }
-      return results;
+      const item = lock !== null && readQueue().find((x) => x.id === id);
+      if (!item || !F.due(item, Date.now())) return undefined;
+      if (navigator.onLine === false) return 'offline'; // nothing left the device, so no wait
+      const result = await post(item.payload);
+      writeQueue((list) => (result === 'sent' ? list.filter((x) => x.id !== id) : list.map((x) => (x.id === id ? F.failed(x, Date.now()) : x))));
+      return result;
     };
-    return navigator.locks ? navigator.locks.request('clarity2-feedback', { ifAvailable: !wait }, run) : run();
+    try { return navigator.locks ? await navigator.locks.request('clarity2-feedback-' + id, { ifAvailable: true }, run) : await run(); }
+    finally { inFlight.delete(id); }
   }
   // Another try for what is waiting, without a tap; an open box says how it went.
   async function sendWaiting() {
-    if (!readQueue().length) return;
     const note = waitingNote();
-    const results = await sendQueue(false);
-    if (!sending && $('fbStatus').textContent === note) refreshFeedback(Object.values(results).includes('sent') && !readQueue().length ? 'Your saved feedback was sent.' : '');
+    let sent = false;
+    for (const { id } of readQueue()) {
+      const result = await trySend(id);
+      if (result === 'sent') sent = true;
+      if (result === 'offline') break; // the rest would wait out the same silence; this one now waits, so they get their turn
+    }
+    if (note && !sending && $('fbStatus').textContent === note) refreshFeedback(sent && !readQueue().length ? 'Your saved feedback was sent.' : '');
   }
   const KEPT = {
-    offline: 'No connection. Your message is saved on this device, and the app will send it when it is open with a connection.',
-    busy: "The feedback service isn't answering. Your message is saved on this device, and the app will try again.",
-    refused: 'The feedback service did not accept this message. It is saved on this device, and the app will try again.',
+    offline: 'No connection. Your last message is saved on this device, and the app will send it when it is open with a connection.',
+    busy: "The feedback service isn't answering. Your last message is saved on this device, and the app will try again.",
   };
   let sending = false;
   function setSending(on) {
@@ -817,26 +822,31 @@
       refreshFeedback('Check the email address, or leave it blank.');
       return;
     }
-    const item = { id: newId(), at: Date.now(), payload: F.payload(CONFIG.feedbackKey, feedbackMail(), $('fbEmail').value) };
+    const id = newId(), mail = feedbackMail();
+    mail.body += '\nRef: ' + id; // a repeat has the same one
+    const item = { id, at: Date.now(), payload: F.payload(CONFIG.feedbackKey, mail, $('fbEmail').value) };
     const text = $('fbText').value;
-    const empty = () => { if ($('fbText').value === text) { $('fbText').value = ''; saveFeedback(); } };
+    const setBox = (v) => { $('fbText').value = v; saveFeedback(); };
     // Saved before it is sent, so closing the app halfway loses nothing. Where the
     // browser can't save, the text stays in the box until it is really sent.
     const saved = writeQueue((list) => list.concat([item]));
     setSending(true);
-    if (saved) empty();
+    if (saved) setBox('');
     refreshFeedback('Sending…');
-    let msg;
-    if (saved) {
-      const result = (await sendQueue(true))[item.id];
-      const gone = !readQueue().some((x) => x.id === item.id); // maybe sent by another tab
-      msg = gone ? 'Sent. Thank you!' : KEPT[result] || KEPT.offline;
-    } else if (await post(item.payload) === 'sent') {
-      empty();
-      msg = 'Sent. Thank you!';
-    } else msg = "This was not sent, and this browser can't save it. Your text is still in the box.";
+    const result = saved ? await trySend(id) : await post(item.payload);
     setSending(false);
-    refreshFeedback($('fbText').value.trim() && saved ? msg.replace('Sent. Thank you!', 'Sent. Thank you! What is in the box now has not been sent.') : msg);
+    if (result === 'sent') {
+      if (!saved && $('fbText').value === text) setBox('');
+      refreshFeedback('Sent. Thank you!' + ($('fbText').value.trim() ? ' What is in the box now has not been sent.' : ''));
+    } else if (saved && result !== 'refused') {
+      refreshFeedback(KEPT[result] || KEPT.offline);
+    } else {
+      // Back in the box to be changed, above anything typed since.
+      if (saved) { writeQueue((list) => list.filter((x) => x.id !== id)); setBox([text, $('fbText').value].filter((t) => t.trim()).join('\n\n')); }
+      refreshFeedback(result === 'refused' ? 'The feedback service did not accept this, so it was not sent. Your text is still in the box.'
+        : "This was not sent, and this browser can't save it. Your text is still in the box.");
+    }
+    sendWaiting();
   }
   // Right after an update a slow connection can pair this file with older ones;
   // the app then runs without the Feedback button (hidden in index.html).
@@ -852,7 +862,7 @@
     const retry = () => { if (!document.hidden) sendWaiting(); };
     window.addEventListener('online', retry);
     document.addEventListener('visibilitychange', retry);
-    setInterval(retry, 10 * 60 * 1000);
+    setInterval(retry, 60 * 1000);
     retry();
   }
 
