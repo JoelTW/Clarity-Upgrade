@@ -729,6 +729,7 @@
   let about = null; // the facts added to the message, fixed when the box opens: the screen the tech was on
   const feedbackMail = () => F.compose(Object.assign({ text: $('fbText').value }, about));
   const REFUSED = 'The feedback service did not accept this, so it was not sent. Your text is still in the box.';
+  const SENDER_KEY = 'clarity2.feedback.sender.v1'; // name and email, so techs type them once
   let refused = false; // the text in the box was refused; true until it changes
   function refreshFeedback(msg) {
     $('fbStatus').textContent = msg || (refused ? REFUSED : waitingNote());
@@ -751,10 +752,25 @@
     if (draft != null) $('fbText').value = draft;
     about = { step: !job ? 'My upgrades' : 'Job details', version: CONFIG.appVersion, device: F.device(navigator.userAgent, navigator.maxTouchPoints) };
     if (job && !detailsOpen) Object.assign(about, { step: current().step.title, count: $('stepCount').textContent, showing: sectionsShowing() });
+    loadSender();
     refreshFeedback(sending ? 'Sending…' : '');
     $('feedback').showModal();
     $('fbText').focus();
     sendWaiting();
+  }
+  function loadSender() {
+    try { const raw = localStorage.getItem(SENDER_KEY); if (raw) showSender(raw); } catch (e) { /* unavailable: keep what is typed */ }
+  }
+  function showSender(raw) {
+    let who = null;
+    try { who = JSON.parse(raw); } catch (e) { /* damaged */ }
+    const text = (v) => (typeof v === 'string' ? v : '');
+    $('fbName').value = text(who && who.name);
+    $('fbEmail').value = text(who && who.email);
+  }
+  function saveSender() {
+    const who = { name: $('fbName').value.trim(), email: $('fbEmail').value.trim() };
+    try { if (who.name || who.email) localStorage.setItem(SENDER_KEY, JSON.stringify(who)); else localStorage.removeItem(SENDER_KEY); } catch (e) { /* stays in the box */ }
   }
   function saveFeedback() {
     refused = false;
@@ -781,6 +797,7 @@
   }
   const post = (data) => F.send(data, window.fetch.bind(window));
   const inFlight = new Set();
+  const mayTry = (item, reconnected) => F.due(item, Date.now()) || (reconnected && item.why === 'offline');
   // One try for one saved item: 'sent', 'offline', 'busy' or 'refused', or
   // undefined when this or another tab has it in hand.
   async function trySend(id, reconnected) {
@@ -788,7 +805,7 @@
     inFlight.add(id);
     const run = async (lock) => {
       const item = lock !== null && readQueue().find((x) => x.id === id);
-      if (!item || !(F.due(item, Date.now()) || (reconnected && item.why === 'offline'))) return undefined;
+      if (!item || !mayTry(item, reconnected)) return undefined;
       if (navigator.onLine === false) return 'offline'; // nothing left the device, so no wait
       const result = await post(item.payload);
       writeQueue((list) => (result === 'sent' ? list.filter((x) => x.id !== id) : list.map((x) => (x.id === id ? F.failed(x, Date.now(), result) : x))));
@@ -801,8 +818,9 @@
   async function sendWaiting(reconnected) {
     const note = waitingNote();
     let sent = false;
-    for (const { id } of readQueue()) {
-      const result = await trySend(id, reconnected);
+    for (const item of readQueue()) {
+      if (!mayTry(item, reconnected)) continue;
+      const result = await trySend(item.id, reconnected);
       if (result === 'sent') sent = true;
       if (result === 'offline') break; // the rest would wait out the same silence; this one now waits, so they get their turn
     }
@@ -827,7 +845,7 @@
     }
     const id = newId(), mail = feedbackMail();
     mail.body += '\nRef: ' + id; // a repeat has the same one
-    const item = { id, at: Date.now(), payload: F.payload(CONFIG.feedbackKey, mail, $('fbEmail').value) };
+    const item = { id, at: Date.now(), payload: F.payload(CONFIG.feedbackKey, mail, $('fbEmail').value, $('fbName').value) };
     const text = $('fbText').value;
     const setBox = (v) => { $('fbText').value = v; saveFeedback(); };
     // Saved before it is sent, so closing the app halfway loses nothing. Where the
@@ -853,14 +871,17 @@
   }
   // Right after an update a slow connection can pair this file with older ones;
   // the app then runs without the Feedback button (hidden in index.html).
-  if (F && CONFIG.feedbackKey && $('feedbackBtn') && $('feedback')) wireFeedback();
+  if (F && CONFIG.feedbackKey && $('feedbackBtn') && $('fbName')) wireFeedback();
   function wireFeedback() {
     $('feedbackBtn').hidden = false;
     $('feedbackBtn').addEventListener('click', openFeedback);
     $('fbText').addEventListener('input', saveFeedback);
+    for (const id of ['fbName', 'fbEmail']) $(id).addEventListener('input', saveSender);
     $('fbSend').addEventListener('click', sendFeedback);
     $('fbClear').addEventListener('click', () => { $('fbText').value = ''; saveFeedback(); $('fbText').focus(); });
     $('fbClose').addEventListener('click', () => $('feedback').close());
+    // Changed or emptied in another tab: this one must not send, or save, the old ones.
+    window.addEventListener('storage', (e) => { if (e.key === SENDER_KEY) showSender(e.newValue); });
     writeQueue((list) => list); // deletes month-old ones
     const retry = () => { if (!document.hidden) sendWaiting(); };
     window.addEventListener('online', () => sendWaiting(true));

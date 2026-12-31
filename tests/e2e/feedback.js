@@ -97,7 +97,32 @@ const [base, shots] = process.argv.slice(2);
     c('bad reply address is held back', [got.length - before, /email address/.test(await status())], [0, true]);
     await page.fill('#fbEmail', 'tech@example.com');
     await body();
-    c('reply address is passed on', got[got.length - 1].email, 'tech@example.com');
+    c('reply address is passed on, no name unless given', [got[got.length - 1].email, 'name' in got[got.length - 1]], ['tech@example.com', false]);
+    await page.fill('#fbName', 'Sam Lee');
+    await body();
+    c('name is passed on', got[got.length - 1].name, 'Sam Lee');
+    const sender = () => page.evaluate(() => [document.getElementById('fbName').value, document.getElementById('fbEmail').value]);
+    await page.click('#fbClear');
+    c('sending and Clear keep name and email', await sender(), ['Sam Lee', 'tech@example.com']);
+    await page.reload();
+    await page.click('[data-open]');
+    await page.click('#feedbackBtn');
+    c('remembered after a restart', await sender(), ['Sam Lee', 'tech@example.com']);
+    const tab = await ctx.newPage(); // another tab with the box open
+    await tab.goto(base + '/index.html');
+    await tab.click('#feedbackBtn');
+    c('other tab has them too', await tab.inputValue('#fbName'), 'Sam Lee');
+    await page.fill('#fbName', '');
+    await page.fill('#fbEmail', '');
+    c('emptied: forgotten', await page.evaluate(() => localStorage.getItem('clarity2.feedback.sender.v1')), null);
+    await tab.waitForTimeout(200);
+    c('forgotten in the other tab too', [await tab.inputValue('#fbName'), await tab.inputValue('#fbEmail')], ['', '']);
+    await tab.close();
+    await page.evaluate(() => localStorage.setItem('clarity2.feedback.sender.v1', '{"name":5'));
+    await page.reload();
+    await page.click('[data-open]');
+    await page.click('#feedbackBtn');
+    c('damaged: ignored', await sender(), ['', '']);
 
     // Two taps while it is on its way.
     mode = 'slow';
@@ -184,7 +209,8 @@ const [base, shots] = process.argv.slice(2);
     await page.click('#fbSend');
     await said(/saved on this device/);
     mode = 'ok';
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    // Right behind another check of the same message, which must not hide it.
+    await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('online')); });
     await emptied();
     c('a new connection skips the wait', got[got.length - 1].message.startsWith('captive'), true);
 
@@ -197,7 +223,7 @@ const [base, shots] = process.argv.slice(2);
     c('app closed while sending: kept', await queue(), 1);
     mode = 'ok';
     await waited();
-    await page.addInitScript(() => { if (sessionStorage.noLocks) Object.defineProperty(navigator, 'locks', { value: undefined }); });
+    await page.addInitScript(() => { if (location.protocol !== 'about:' && sessionStorage.noLocks) Object.defineProperty(navigator, 'locks', { value: undefined }); });
     await page.evaluate(() => { sessionStorage.noLocks = '1'; });
     await page.reload();
     await emptied();
@@ -341,8 +367,11 @@ const [base, shots] = process.argv.slice(2);
     await page.waitForSelector('#main h1');
     c('offline: kept across a restart', await queue(), 1);
     mode = 'ok';
+    // Closed before the connection returns: a reload could cut off the send that the
+    // connection starts, and the app then rightly waits a minute before trying again.
+    await page.goto('about:blank');
     await ctx.setOffline(false);
-    await page.reload();
+    await page.goto(base + '/index.html');
     await page.waitForFunction(() => !localStorage.getItem('clarity2.feedback.queue.v1'));
     c('sent when the app is opened with a connection', got[got.length - 1].message.startsWith('typed offline'), true);
     c('no page errors', errors, []);
@@ -351,6 +380,7 @@ const [base, shots] = process.argv.slice(2);
   // A slow connection right after an update can mix old and new files: the app
   // must still open, without the Feedback button if the box can't work.
   const strip = { 'index.html': (s) => s.replace(/<button[^>]*id="feedbackBtn"[\s\S]*?<\/button>/, '').replace(/<dialog[\s\S]*?<\/dialog>/, ''),
+    'index.html?v14': (s) => s.replace(/.*fbName.*\n/g, ''),
     'guard.js': (s) => s.replace("'feedback.js', ", ''), 'data.js': (s) => s.replace(/\n.*feedbackKey:.*/, ''),
     'app.js': (s) => s.replace(/\n +wireFeedback\(\);|wireFeedback\(\);/, ';').replace(/ +else if \(\$\('feedbackBtn'\)\).*\n/, '') };
   for (const [file, old] of Object.entries(strip)) {
@@ -358,7 +388,7 @@ const [base, shots] = process.argv.slice(2);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.route('**/' + file, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: old(await res.text()) }); });
+    await page.route('**/' + file.split('?')[0], async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: old(await res.text()) }); });
     await page.goto(base + '/index.html');
     await page.waitForTimeout(700);
     check('old ' + file + ': app opens, no dead button', [await page.locator('#startJob').count(), await page.isVisible('#feedbackBtn'), errors], [1, false, []]);

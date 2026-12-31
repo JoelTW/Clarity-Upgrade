@@ -56,6 +56,8 @@ const mail = { subject: 'Clarity II app feedback: X', body: 'text' };
 test('payload carries the key, the text and the reply address only when given', () => {
   assert.deepEqual(F.payload('KEY', mail, ' '), { access_key: 'KEY', from_name: 'Clarity II app', subject: mail.subject, message: 'text' });
   assert.equal(F.payload('KEY', mail, ' tech@example.com ').email, 'tech@example.com');
+  assert.equal(F.payload('KEY', mail, '', ' Sam Lee ').name, 'Sam Lee');
+  assert.ok(!('name' in F.payload('KEY', mail, '', '  ')));
 });
 
 test('send says sent only when the service confirms it', async () => {

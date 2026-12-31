@@ -15,7 +15,7 @@
 
   const CONFIG = {
     // Shown in feedback emails. Raise it together with VERSION in sw.js.
-    appVersion: 'v14',
+    appVersion: 'v15',
     // Web3Forms access key for the Feedback button. It is made to be public: it only
     // lets someone send to the inbox it was created for.
     feedbackKey: 'de015857-c18c-4a10-bd8b-57fa3576a2b7',

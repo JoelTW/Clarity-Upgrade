@@ -8,6 +8,10 @@ the email app, the address and Copy.
 - Send posts the feedback to Web3Forms, which emails it to Joel. The access key in
   `src/data.js` is made to be public; Joel's address is no longer in the app.
 - An optional "Your email, if you'd like a reply" box becomes the reply-to.
+- An optional "Your name" box (Joel, 2026-12-30). Both stay optional so nobody is
+  put off honest feedback. The device remembers them, so techs type them once;
+  emptying a box forgets it, and Clear empties only the feedback text. If the
+  Salesforce link happens, it may be able to fill them in.
 - Send saves the feedback on the device first, then sends the saved copy, so
   closing the app halfway loses nothing. It is removed once the service confirms.
 - No connection or a busy service: it stays saved and the tech is told why. The app
