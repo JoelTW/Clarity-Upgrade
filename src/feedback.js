@@ -46,7 +46,8 @@
   }
 
   // 'sent'     the service confirmed it
-  // 'later'    no connection, no answer, or the service is busy: worth trying again
+  // 'offline'  no connection, or no answer in time
+  // 'busy'     the service has a problem or too much to do
   // 'refused'  the service said no
   async function send(data, fetchFn, ms = 15000) {
     const stop = new AbortController();
@@ -54,11 +55,11 @@
     try {
       const res = await fetchFn(URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(data), signal: stop.signal });
-      if (res.status === 429 || res.status >= 500) return 'later';
+      if (res.status === 429 || res.status >= 500) return 'busy';
       if (!res.ok) return 'refused';
       return (await res.json()).success === true ? 'sent' : 'refused';
     } catch (e) {
-      return 'later'; // includes an answer that isn't the service's, like a Wi-Fi sign-in page
+      return 'offline'; // includes an answer that isn't the service's, like a Wi-Fi sign-in page
     } finally {
       clearTimeout(timer);
     }

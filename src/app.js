@@ -729,7 +729,7 @@
   let about = null; // the facts added to the message, fixed when the box opens: the screen the tech was on
   const feedbackMail = () => F.compose(Object.assign({ text: $('fbText').value }, about));
   function refreshFeedback(msg) {
-    $('fbStatus').textContent = msg || '';
+    $('fbStatus').textContent = msg || waitingNote();
     if (msg) $('fbStatus').scrollIntoView({ block: 'nearest' }); // short screens
   }
   // Titles and numbered lines on the page, which all come from data.js, not the job.
@@ -749,14 +749,15 @@
     if (draft != null) $('fbText').value = draft;
     about = { step: !job ? 'My upgrades' : 'Job details', version: CONFIG.appVersion, device: F.device(navigator.userAgent, navigator.maxTouchPoints) };
     if (job && !detailsOpen) Object.assign(about, { step: current().step.title, count: $('stepCount').textContent, showing: sectionsShowing() });
-    refreshFeedback();
+    refreshFeedback(sending ? 'Sending…' : '');
     $('feedback').showModal();
     $('fbText').focus();
+    if (!sending) sendWaiting();
   }
   function saveFeedback() {
     const v = $('fbText').value;
     try { if (v) localStorage.setItem(FEEDBACK_KEY, v); else localStorage.removeItem(FEEDBACK_KEY); } catch (e) { /* stays in the box */ }
-    refreshFeedback();
+    if (!sending) refreshFeedback();
   }
   // True when there is nothing to send yet; the box says so.
   function feedbackBlank() {
@@ -765,7 +766,50 @@
     refreshFeedback('Type your feedback first.');
     return true;
   }
+  // Every change re-reads storage first, so feedback saved in another tab survives.
+  function readQueue() { try { return F.parseQueue(localStorage.getItem(QUEUE_KEY), Date.now()); } catch (e) { return []; } }
+  function writeQueue(change) {
+    const list = change(readQueue());
+    try { if (list.length) localStorage.setItem(QUEUE_KEY, JSON.stringify(list)); else localStorage.removeItem(QUEUE_KEY); return true; } catch (e) { return false; }
+  }
+  function waitingNote() {
+    const n = readQueue().length;
+    return n ? (n === 1 ? '1 message is' : n + ' messages are') + ' waiting to be sent. The app keeps trying while it is open.' : '';
+  }
+  const post = (data) => F.send(data, window.fetch.bind(window));
+  // Sends what is saved; gives back each one's result by id. One tab at a time, or
+  // the same feedback would go twice: `wait` for the other tab, or leave it to it.
+  function sendQueue(wait) {
+    const run = async (lock) => {
+      const results = {};
+      if (lock === null) return results;
+      for (const { id, payload } of readQueue()) {
+        results[id] = await post(payload);
+        if (results[id] === 'sent') writeQueue((list) => list.filter((x) => x.id !== id));
+        if (results[id] === 'offline') break; // the rest would wait out the same silence
+      }
+      return results;
+    };
+    return navigator.locks ? navigator.locks.request('clarity2-feedback', { ifAvailable: !wait }, run) : run();
+  }
+  // Another try for what is waiting, without a tap; an open box says how it went.
+  async function sendWaiting() {
+    if (!readQueue().length) return;
+    const note = waitingNote();
+    const results = await sendQueue(false);
+    if (!sending && $('fbStatus').textContent === note) refreshFeedback(Object.values(results).includes('sent') && !readQueue().length ? 'Your saved feedback was sent.' : '');
+  }
+  const KEPT = {
+    offline: 'No connection. Your message is saved on this device, and the app will send it when it is open with a connection.',
+    busy: "The feedback service isn't answering. Your message is saved on this device, and the app will try again.",
+    refused: 'The feedback service did not accept this message. It is saved on this device, and the app will try again.',
+  };
   let sending = false;
+  function setSending(on) {
+    sending = on;
+    $('fbSend').textContent = on ? 'Sending…' : 'Send';
+    $('fbSend').setAttribute('aria-disabled', on);
+  }
   async function sendFeedback() {
     if (sending || feedbackBlank()) return;
     if (!$('fbEmail').checkValidity()) {
@@ -773,50 +817,43 @@
       refreshFeedback('Check the email address, or leave it blank.');
       return;
     }
+    const item = { id: newId(), at: Date.now(), payload: F.payload(CONFIG.feedbackKey, feedbackMail(), $('fbEmail').value) };
     const text = $('fbText').value;
-    const data = F.payload(CONFIG.feedbackKey, feedbackMail(), $('fbEmail').value);
-    // What was handed over leaves the box, unless the tech has typed something new since.
-    const done = (msg) => { if ($('fbText').value === text) { $('fbText').value = ''; saveFeedback(); } refreshFeedback(msg); };
-    sending = true;
+    const empty = () => { if ($('fbText').value === text) { $('fbText').value = ''; saveFeedback(); } };
+    // Saved before it is sent, so closing the app halfway loses nothing. Where the
+    // browser can't save, the text stays in the box until it is really sent.
+    const saved = writeQueue((list) => list.concat([item]));
+    setSending(true);
+    if (saved) empty();
     refreshFeedback('Sending…');
-    const result = await F.send(data, window.fetch.bind(window));
-    sending = false;
-    if (result === 'sent') { done('Sent. Thank you!'); sendQueue(); }
-    else if (result === 'refused') refreshFeedback('The feedback service did not accept this, so it was not sent. Your text is still here.');
-    else if (writeQueue((list) => list.concat([{ id: newId(), at: Date.now(), payload: data }]))) done('No connection to the feedback service. This is saved on this device and will be sent when the app is open with a connection.');
-    else refreshFeedback("No connection, and this browser can't save it, so it was not sent. Your text is still here.");
-  }
-  // Every change re-reads storage first, so feedback saved in another tab survives.
-  function readQueue() { try { return F.parseQueue(localStorage.getItem(QUEUE_KEY), Date.now()); } catch (e) { return []; } }
-  function writeQueue(change) {
-    const list = change(readQueue());
-    try { if (list.length) localStorage.setItem(QUEUE_KEY, JSON.stringify(list)); else localStorage.removeItem(QUEUE_KEY); return true; } catch (e) { return false; }
-  }
-  // Only one tab sends at a time, or the same feedback would go twice.
-  function sendQueue() {
-    if (!readQueue().length || !navigator.locks) return;
-    navigator.locks.request('clarity2-feedback', { ifAvailable: true }, async (lock) => {
-      if (!lock) return;
-      for (const item of readQueue()) {
-        const result = await F.send(item.payload, window.fetch.bind(window));
-        if (result === 'later') return;
-        // Refused ones stay for another try: the service may be over its monthly limit.
-        if (result === 'sent') writeQueue((list) => list.filter((x) => x.id !== item.id));
-      }
-    }).catch(() => {});
+    let msg;
+    if (saved) {
+      const result = (await sendQueue(true))[item.id];
+      const gone = !readQueue().some((x) => x.id === item.id); // maybe sent by another tab
+      msg = gone ? 'Sent. Thank you!' : KEPT[result] || KEPT.offline;
+    } else if (await post(item.payload) === 'sent') {
+      empty();
+      msg = 'Sent. Thank you!';
+    } else msg = "This was not sent, and this browser can't save it. Your text is still in the box.";
+    setSending(false);
+    refreshFeedback($('fbText').value.trim() && saved ? msg.replace('Sent. Thank you!', 'Sent. Thank you! What is in the box now has not been sent.') : msg);
   }
   // Right after an update a slow connection can pair this file with older ones;
-  // the app then runs without the Feedback button.
+  // the app then runs without the Feedback button (hidden in index.html).
   if (F && CONFIG.feedbackKey && $('feedbackBtn') && $('feedback')) wireFeedback();
-  else if ($('feedbackBtn')) $('feedbackBtn').hidden = true;
   function wireFeedback() {
+    $('feedbackBtn').hidden = false;
     $('feedbackBtn').addEventListener('click', openFeedback);
     $('fbText').addEventListener('input', saveFeedback);
     $('fbSend').addEventListener('click', sendFeedback);
     $('fbClear').addEventListener('click', () => { $('fbText').value = ''; saveFeedback(); $('fbText').focus(); });
     $('fbClose').addEventListener('click', () => $('feedback').close());
-    window.addEventListener('online', sendQueue);
-    sendQueue();
+    writeQueue((list) => list); // deletes month-old ones
+    const retry = () => { if (!document.hidden) sendWaiting(); };
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', retry);
+    setInterval(retry, 10 * 60 * 1000);
+    retry();
   }
 
   // ---------- events ----------

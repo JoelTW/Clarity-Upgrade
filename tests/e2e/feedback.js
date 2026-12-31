@@ -30,6 +30,7 @@ const [base, shots] = process.argv.slice(2);
       if (mode === 'down') return r.abort('internetdisconnected');
       got.push(r.request().postDataJSON());
       if (mode === 'slow') await new Promise((ok) => setTimeout(ok, 400));
+      if (mode === 'busy' || r.request().postDataJSON().message.startsWith('BAD')) return r.fulfill({ status: 500, headers, body: '' });
       if (mode === 'refuse') return r.fulfill({ status: 400, headers, json: { success: false } });
       return r.fulfill({ status: 200, headers, json: { success: true } });
     });
@@ -109,11 +110,67 @@ const [base, shots] = process.argv.slice(2);
     await said(/Sent/);
     c('text typed while sending is kept', await page.inputValue('#fbText'), 'second');
 
-    // Refused: the text stays and nothing waits.
+    // Refused: said so, and kept for another try.
     mode = 'refuse';
     await page.click('#fbSend');
-    await said(/not sent/);
-    c('refused: text stays', [await page.inputValue('#fbText'), await queue()], ['second', 0]);
+    await said(/did not accept/);
+    c('refused: kept', [await page.inputValue('#fbText'), await queue()], ['', 1]);
+    await page.click('#fbClose');
+    await page.click('#feedbackBtn');
+    c('reopened: says one is waiting', /^1 message is waiting/.test(await status()), true);
+    mode = 'ok';
+    const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const emptied = () => page.waitForFunction(() => !localStorage.getItem('clarity2.feedback.queue.v1'));
+    await comeBack();
+    await emptied();
+    await said(/was sent/);
+    c('coming back to the app sends it and says so', got[got.length - 1].message.startsWith('second'), true);
+
+    // Busy service, box closed before the answer: the box tells it when reopened.
+    mode = 'busy';
+    await page.fill('#fbText', 'busy one');
+    await page.click('#fbSend');
+    await page.click('#fbClose');
+    await page.waitForFunction(() => document.getElementById('fbSend').textContent === 'Send');
+    c('busy: kept', await queue(), 1);
+    mode = 'ok';
+    await page.click('#feedbackBtn');
+    await emptied();
+    await said(/was sent/);
+
+    // One item the service always fails on does not hold up the next.
+    await page.fill('#fbText', 'BAD one');
+    await page.click('#fbSend');
+    await said(/isn't answering/);
+    await page.fill('#fbText', 'good one');
+    await page.click('#fbSend');
+    await said(/Sent/);
+    c('good one gets past a bad one', got.filter((g) => g.message.startsWith('good one')).length, 1);
+    c('bad one still waits', await queue(), 1);
+
+    // App closed while sending; and a browser without locks.
+    mode = 'down';
+    await page.evaluate(() => { localStorage.removeItem('clarity2.feedback.queue.v1'); });
+    await page.fill('#fbText', 'halfway');
+    await page.evaluate(() => { document.getElementById('fbSend').click(); location.reload(); });
+    await page.waitForSelector('#main h1');
+    c('app closed while sending: kept', await queue(), 1);
+    mode = 'ok';
+    await page.addInitScript(() => { if (sessionStorage.noLocks) Object.defineProperty(navigator, 'locks', { value: undefined }); });
+    await page.evaluate(() => { sessionStorage.noLocks = '1'; });
+    await page.reload();
+    await emptied();
+    c('sent without locks', got[got.length - 1].message.startsWith('halfway'), true);
+
+    // A month-old one is deleted, not just skipped.
+    await page.evaluate(() => { delete sessionStorage.noLocks;
+      localStorage.setItem('clarity2.feedback.queue.v1', JSON.stringify([{ id: 'old', at: Date.now() - 31 * 864e5, payload: { message: 'old' } }])); });
+    await page.reload();
+    await emptied();
+    c('month-old feedback is deleted unsent', got.some((g) => g.message === 'old'), false);
+    await page.click('[data-open]');
+    await page.click('#feedbackBtn');
+    await page.fill('#fbText', 'second');
 
     // No connection: kept, then sent once when back, with a second tab open too.
     mode = 'down';
@@ -252,7 +309,8 @@ const [base, shots] = process.argv.slice(2);
   // A slow connection right after an update can mix old and new files: the app
   // must still open, without the Feedback button if the box can't work.
   const strip = { 'index.html': (s) => s.replace(/<button[^>]*id="feedbackBtn"[\s\S]*?<\/button>/, '').replace(/<dialog[\s\S]*?<\/dialog>/, ''),
-    'guard.js': (s) => s.replace("'feedback.js', ", ''), 'data.js': (s) => s.replace(/\n.*feedbackKey:.*/, '') };
+    'guard.js': (s) => s.replace("'feedback.js', ", ''), 'data.js': (s) => s.replace(/\n.*feedbackKey:.*/, ''),
+    'app.js': (s) => s.replace(/\n +wireFeedback\(\);|wireFeedback\(\);/, ';').replace(/ +else if \(\$\('feedbackBtn'\)\).*\n/, '') };
   for (const [file, old] of Object.entries(strip)) {
     const ctx = await browser.newContext({ serviceWorkers: 'block' });
     const page = await ctx.newPage();

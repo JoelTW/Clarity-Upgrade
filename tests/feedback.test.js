@@ -63,13 +63,13 @@ test('send says sent only when the service confirms it', async () => {
   const send = (fetchFn) => F.send({ message: 'x' }, fetchFn, 50);
   assert.equal(await send(answer(200, { success: true })), 'sent');
   assert.equal(await send(answer(200, { success: false })), 'refused');
-  assert.equal(await send(answer(200, undefined)), 'later', 'a Wi-Fi sign-in page, not the service');
+  assert.equal(await send(answer(200, undefined)), 'offline', 'a Wi-Fi sign-in page, not the service');
   assert.equal(await send(answer(400, { success: false })), 'refused');
   assert.equal(await send(answer(403, undefined)), 'refused');
-  assert.equal(await send(answer(429, { success: false })), 'later');
-  assert.equal(await send(answer(500, undefined)), 'later');
-  assert.equal(await send(async () => { throw new TypeError('Failed to fetch'); }), 'later');
-  assert.equal(await send((url, o) => new Promise((_, no) => o.signal.addEventListener('abort', () => no(new Error('aborted'))))), 'later', 'no answer in time');
+  assert.equal(await send(answer(429, { success: false })), 'busy');
+  assert.equal(await send(answer(500, undefined)), 'busy');
+  assert.equal(await send(async () => { throw new TypeError('Failed to fetch'); }), 'offline');
+  assert.equal(await send((url, o) => new Promise((_, no) => o.signal.addEventListener('abort', () => no(new Error('aborted'))))), 'offline', 'no answer in time');
 });
 
 test('send posts JSON to the service', async () => {

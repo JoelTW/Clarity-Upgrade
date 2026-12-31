@@ -8,12 +8,15 @@ the email app, the address and Copy.
 - Send posts the feedback to Web3Forms, which emails it to Joel. The access key in
   `src/data.js` is made to be public; Joel's address is no longer in the app.
 - An optional "Your email, if you'd like a reply" box becomes the reply-to.
-- No connection, a busy service or a server error: the feedback is kept on the
-  device and sent when the app is next open with a connection. After 30 days it is
-  dropped, like saved jobs.
-- Refused by the service: the text stays in the box and the tech is told.
+- Send saves the feedback on the device first, then sends the saved copy, so
+  closing the app halfway loses nothing. It is removed once the service confirms.
+- No connection, a busy service or a refusal: it stays saved and the tech is told
+  why. The app tries again when it opens, comes back into view or online, when the
+  box opens, and every 10 minutes. One bad item never holds up the others.
+- The box shows how many are waiting. After 30 days they are deleted, like jobs.
 - "Sent" is shown only when the service confirms it. If an answer is lost on the
   way, the feedback is sent again: a duplicate is better than a lost one.
+- If the browser can't save, the text stays in the box until it is really sent.
 - The box says it goes through an outside service and asks techs to leave out
   customer details.
 
