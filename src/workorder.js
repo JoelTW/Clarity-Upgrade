@@ -5,9 +5,10 @@
   'use strict';
   const MAX = 80;
 
-  // A detail as text on one line. Blank when Salesforce left it unfilled.
+  // A detail as text on one line, without invisible characters. Blank when Salesforce left it unfilled.
   function detail(v) {
-    const t = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, MAX).trim();
+    const clean = String(v == null ? '' : v).replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').replace(/\p{Cf}/gu, '').trim();
+    const t = Array.from(clean.slice(0, MAX * 2)).slice(0, MAX).join('').trim(); // whole characters only
     return /^\{!.*\}?$/.test(t) || /^(null|undefined)$/i.test(t) ? '' : t;
   }
 

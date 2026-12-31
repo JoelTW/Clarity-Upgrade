@@ -33,6 +33,17 @@ test('parseLink copes with spaces, plus signs, bad escapes, long and multi-line 
   assert.equal(W.parseLink('#wo=1&city=' + 'x'.repeat(500)).city.length, 80);
 });
 
+test('parseLink removes hidden characters, so a number still matches its job', () => {
+  assert.equal(W.parseLink('#wo=00%E2%80%8B012%E2%80%AE345%EF%BB%BF').number, '00012345');
+  assert.equal(W.parseLink('#wo=1&city=San%E2%80%A8Diego%C2%85').city, 'San Diego');
+  assert.equal(W.parseLink('#wo=%E2%80%8B'), null);
+});
+
+test('parseLink never cuts a character in half', () => {
+  const city = W.parseLink('#wo=1&city=x' + encodeURIComponent('😀'.repeat(100))).city;
+  assert.doesNotThrow(() => encodeURIComponent(city));
+});
+
 test('parseLink drops an id that is not a Salesforce record id', () => {
   assert.equal(W.parseLink('#wo=1&id=../../x').id, '');
   assert.equal(W.parseLink('#id=abc'), null);
