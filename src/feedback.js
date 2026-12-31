@@ -65,7 +65,7 @@
     }
   }
 
-  // Feedback waiting to be sent: [{ id, at, payload, tries, next }]. Dropped after 30 days, like jobs.
+  // Feedback waiting to be sent: [{ id, at, payload, tries, why, next }]. Dropped after 30 days, like jobs.
   function parseQueue(raw, now) {
     let list;
     try { list = JSON.parse(raw); } catch (e) { return []; }
@@ -75,11 +75,11 @@
 
   // After a failed try the item waits, longer each time: the try may have got
   // through with only its answer lost, and must not be emailed over and over.
-  const MIN = 60 * 1000, WAITS = [1, 10, 60, 24 * 60, 7 * 24 * 60].map((m) => m * MIN);
+  const MIN = 60 * 1000, WAITS = [1, 10, 60, 24 * 60].map((m) => m * MIN);
   const waitOf = (tries) => WAITS[Math.min(tries, WAITS.length) - 1];
-  function failed(item, now) {
+  function failed(item, now, why) {
     const tries = (item.tries || 0) + 1;
-    return Object.assign({}, item, { tries, next: now + waitOf(tries) });
+    return Object.assign({}, item, { tries, why, next: now + waitOf(tries) });
   }
   // A wait longer than it should be means the clock was changed: try now.
   const due = (item, now) => !item.next || now >= item.next || item.next - now > waitOf(item.tries || 1);

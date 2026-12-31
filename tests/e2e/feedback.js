@@ -118,6 +118,15 @@ const [base, shots] = process.argv.slice(2);
     await said(/not sent/);
     c('refused: text is back, nothing waits', [await page.inputValue('#fbText'), await queue()], ['second', 0]);
 
+    await page.fill('#fbText', 'no reason');
+    await page.click('#fbSend');
+    await page.click('#fbClose');
+    await page.waitForFunction(() => document.getElementById('fbSend').textContent === 'Send');
+    await page.click('#feedbackBtn');
+    c('refused while closed: says so when reopened', /not sent/.test(await status()), true);
+    await page.fill('#fbText', 'second');
+    c('and stops saying so once the text changes', await status(), '');
+
     // Busy: kept, and tried again when the app comes back into view, but not over and over.
     mode = 'busy';
     const tries = got.length;
@@ -167,6 +176,17 @@ const [base, shots] = process.argv.slice(2);
     await page.click('#fbSend');
     await said(/Sent/);
     c('good one gets past a blocked one', got.filter((g) => g.message.startsWith('good two')).length, 1);
+
+    // Wi-Fi without internet: tries fail and the wait grows, but a new connection skips it.
+    await page.evaluate(() => { localStorage.removeItem('clarity2.feedback.queue.v1'); });
+    mode = 'down';
+    await page.fill('#fbText', 'captive');
+    await page.click('#fbSend');
+    await said(/saved on this device/);
+    mode = 'ok';
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await emptied();
+    c('a new connection skips the wait', got[got.length - 1].message.startsWith('captive'), true);
 
     // App closed while sending; and a browser without locks.
     mode = 'down';

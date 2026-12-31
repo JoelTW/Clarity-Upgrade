@@ -728,8 +728,10 @@
   const QUEUE_KEY = 'clarity2.feedback.queue.v1'; // sent by the tech, waiting for a connection
   let about = null; // the facts added to the message, fixed when the box opens: the screen the tech was on
   const feedbackMail = () => F.compose(Object.assign({ text: $('fbText').value }, about));
+  const REFUSED = 'The feedback service did not accept this, so it was not sent. Your text is still in the box.';
+  let refused = false; // the text in the box was refused; true until it changes
   function refreshFeedback(msg) {
-    $('fbStatus').textContent = msg || waitingNote();
+    $('fbStatus').textContent = msg || (refused ? REFUSED : waitingNote());
     if (msg) $('fbStatus').scrollIntoView({ block: 'nearest' }); // short screens
   }
   // Titles and numbered lines on the page, which all come from data.js, not the job.
@@ -755,6 +757,7 @@
     sendWaiting();
   }
   function saveFeedback() {
+    refused = false;
     const v = $('fbText').value;
     try { if (v) localStorage.setItem(FEEDBACK_KEY, v); else localStorage.removeItem(FEEDBACK_KEY); } catch (e) { /* stays in the box */ }
     if (!sending) refreshFeedback();
@@ -774,32 +777,32 @@
   }
   function waitingNote() {
     const n = readQueue().length;
-    return n ? (n === 1 ? '1 message is' : n + ' messages are') + ' waiting to be sent. The app keeps trying while it is open.' : '';
+    return n ? (n === 1 ? '1 message is' : n + ' messages are') + ' waiting to be sent. The app will try again later.' : '';
   }
   const post = (data) => F.send(data, window.fetch.bind(window));
   const inFlight = new Set();
   // One try for one saved item: 'sent', 'offline', 'busy' or 'refused', or
   // undefined when this or another tab has it in hand.
-  async function trySend(id) {
+  async function trySend(id, reconnected) {
     if (inFlight.has(id)) return undefined;
     inFlight.add(id);
     const run = async (lock) => {
       const item = lock !== null && readQueue().find((x) => x.id === id);
-      if (!item || !F.due(item, Date.now())) return undefined;
+      if (!item || !(F.due(item, Date.now()) || (reconnected && item.why === 'offline'))) return undefined;
       if (navigator.onLine === false) return 'offline'; // nothing left the device, so no wait
       const result = await post(item.payload);
-      writeQueue((list) => (result === 'sent' ? list.filter((x) => x.id !== id) : list.map((x) => (x.id === id ? F.failed(x, Date.now()) : x))));
+      writeQueue((list) => (result === 'sent' ? list.filter((x) => x.id !== id) : list.map((x) => (x.id === id ? F.failed(x, Date.now(), result) : x))));
       return result;
     };
     try { return navigator.locks ? await navigator.locks.request('clarity2-feedback-' + id, { ifAvailable: true }, run) : await run(); }
     finally { inFlight.delete(id); }
   }
   // Another try for what is waiting, without a tap; an open box says how it went.
-  async function sendWaiting() {
+  async function sendWaiting(reconnected) {
     const note = waitingNote();
     let sent = false;
     for (const { id } of readQueue()) {
-      const result = await trySend(id);
+      const result = await trySend(id, reconnected);
       if (result === 'sent') sent = true;
       if (result === 'offline') break; // the rest would wait out the same silence; this one now waits, so they get their turn
     }
@@ -843,8 +846,8 @@
     } else {
       // Back in the box to be changed, above anything typed since.
       if (saved) { writeQueue((list) => list.filter((x) => x.id !== id)); setBox([text, $('fbText').value].filter((t) => t.trim()).join('\n\n')); }
-      refreshFeedback(result === 'refused' ? 'The feedback service did not accept this, so it was not sent. Your text is still in the box.'
-        : "This was not sent, and this browser can't save it. Your text is still in the box.");
+      refused = result === 'refused';
+      refreshFeedback(refused ? REFUSED : "This was not sent, and this browser can't save it. Your text is still in the box.");
     }
     sendWaiting();
   }
@@ -860,7 +863,7 @@
     $('fbClose').addEventListener('click', () => $('feedback').close());
     writeQueue((list) => list); // deletes month-old ones
     const retry = () => { if (!document.hidden) sendWaiting(); };
-    window.addEventListener('online', retry);
+    window.addEventListener('online', () => sendWaiting(true));
     document.addEventListener('visibilitychange', retry);
     setInterval(retry, 60 * 1000);
     retry();

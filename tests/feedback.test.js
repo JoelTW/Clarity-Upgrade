@@ -84,7 +84,7 @@ test('after each failed try the wait grows; having no connection is not a try', 
   let x = item, now = 0;
   const waits = [];
   for (let k = 0; k < 6; k++) { x = F.failed(x, now); waits.push((x.next - now) / MIN); assert.equal(F.due(x, x.next - 1), false); assert.equal(F.due(x, x.next), true); now = x.next; }
-  assert.deepEqual(waits, [1, 10, 60, 1440, 10080, 10080]);
+  assert.deepEqual(waits, [1, 10, 60, 1440, 1440, 1440]);
   assert.equal(F.due(F.failed(item, 1000), 0), true, 'the clock was set back: try rather than wait forever');
 });
 
