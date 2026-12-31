@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<title>DEMO: Clarity II upgrade reports</title>
+<link rel="stylesheet" href="reports-demo.css">
+</head>
+<body>
+<!-- A demo with made-up jobs. The app does not link here on purpose: it is shared by link. -->
+<p class="demo-bar"><b>DEMO</b>Every job and number here is made up.</p>
+<header class="band hero"><div class="in">
+ <div class="top"><div><b>Clarity II upgrades</b><span class="muted">An idea for reports, not a working feature.</span></div>
+ <div class="filters"><label>Period<select id="period"><option value="30">Last 30 days</option><option value="91" selected>Last 13 weeks</option></select></label>
+ <label>Area<select id="area"><option value="">All areas</option></select></label></div></div>
+ <a class="back" id="back" href="#overview" hidden>← Overview</a>
+ <h1 id="title" tabindex="-1"></h1><p id="sub"></p>
+ <div class="seg" data-view="overview" role="group" aria-label="Show upgrades"><button id="byweek" type="button">By week</button><button id="bymap" type="button">Map</button></div>
+ <div data-view="overview" data-pic="map"><svg id="map" viewBox="0 0 975 610" role="img" aria-label="Map of jobs grouped by nearest major city. The job list has each exact city."></svg><p class="muted key"><i></i>Jobs <i class="o"></i>Lamps due. Grouped by nearest major city. Select one to see its jobs.</p></div>
+ <div data-view="overview" data-pic="week"><div class="weeks" id="weeks"></div><div class="ends"><span id="w0"></span><span id="w1"></span></div></div>
+ <svg data-view="lamps" id="lamps" role="img" aria-label="Lamp counts for each laser. The lasers that are due are listed below."></svg>
+</div></header>
+<main class="band"><div class="in">
+ <nav class="tiles" data-view="overview" id="tiles" aria-label="Details"></nav>
+ <p class="muted foot" data-view="overview"><a href="#limits">What this can’t show yet</a></p>
+ <div data-view="versions"><h2>Below the minimum on arrival</h2><div id="found"></div></div>
+ <div data-view="lamps followup"><h2 id="lh"></h2><ul class="follow" id="follow"></ul></div>
+ <div data-view="jobs"><div class="head"><p class="muted" id="count" role="status"></p><label>Search<input id="q" type="search" placeholder="Work order, serial or city" autocomplete="off"></label></div>
+ <table><thead><tr><th>Work order</th><th>City</th><th class="wide">Serial number</th><th class="wide">Date</th><th class="r">Highest lamp</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="lim" data-view="limits"><ul><li><b>Lasers still waiting for an upgrade.</b> The app only knows about lasers a tech has opened a job for. A full list would have to come from Salesforce.</li><li><b>Lamps already replaced.</b> The app records the count, not the replacement, so a laser stays on the list after its new lamp goes in.</li><li><b>Results by tech.</b> Jobs don’t record who did the work.</li><li><b>Real jobs.</b> Each job stays on the tech’s own phone or laptop, so nothing is collected in one place today.</li></ul></div>
+</div></main>
+<dialog id="dlg" aria-labelledby="dt"><span class="tag">DEMO</span><h2 id="dt"></h2><p class="muted" id="ds"></p><dl id="dd"></dl><button class="more" id="close">Close</button></dialog><div id="tip" hidden></div>
+<script src="reports-demo.js"></script>
+</body>
+</html>
