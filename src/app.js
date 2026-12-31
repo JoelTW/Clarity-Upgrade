@@ -729,6 +729,7 @@
   let about = null; // the facts added to the message, fixed when the box opens: the screen the tech was on
   const feedbackMail = () => F.compose(Object.assign({ text: $('fbText').value }, about));
   const REFUSED = 'The feedback service did not accept this, so it was not sent. Your text is still in the box.';
+  const SENDER_KEY = 'clarity2.feedback.sender.v1'; // name and email, so techs type them once
   let refused = false; // the text in the box was refused; true until it changes
   function refreshFeedback(msg) {
     $('fbStatus').textContent = msg || (refused ? REFUSED : waitingNote());
@@ -751,10 +752,22 @@
     if (draft != null) $('fbText').value = draft;
     about = { step: !job ? 'My upgrades' : 'Job details', version: CONFIG.appVersion, device: F.device(navigator.userAgent, navigator.maxTouchPoints) };
     if (job && !detailsOpen) Object.assign(about, { step: current().step.title, count: $('stepCount').textContent, showing: sectionsShowing() });
+    loadSender();
     refreshFeedback(sending ? 'Sending…' : '');
     $('feedback').showModal();
     $('fbText').focus();
     sendWaiting();
+  }
+  function loadSender() {
+    let who = null;
+    try { who = JSON.parse(localStorage.getItem(SENDER_KEY)); } catch (e) { return; } // unavailable or damaged
+    if (!who) return;
+    if (typeof who.name === 'string') $('fbName').value = who.name;
+    if (typeof who.email === 'string') $('fbEmail').value = who.email;
+  }
+  function saveSender() {
+    const who = { name: $('fbName').value.trim(), email: $('fbEmail').value.trim() };
+    try { if (who.name || who.email) localStorage.setItem(SENDER_KEY, JSON.stringify(who)); else localStorage.removeItem(SENDER_KEY); } catch (e) { /* stays in the box */ }
   }
   function saveFeedback() {
     refused = false;
@@ -827,7 +840,7 @@
     }
     const id = newId(), mail = feedbackMail();
     mail.body += '\nRef: ' + id; // a repeat has the same one
-    const item = { id, at: Date.now(), payload: F.payload(CONFIG.feedbackKey, mail, $('fbEmail').value) };
+    const item = { id, at: Date.now(), payload: F.payload(CONFIG.feedbackKey, mail, $('fbEmail').value, $('fbName').value) };
     const text = $('fbText').value;
     const setBox = (v) => { $('fbText').value = v; saveFeedback(); };
     // Saved before it is sent, so closing the app halfway loses nothing. Where the
@@ -853,11 +866,12 @@
   }
   // Right after an update a slow connection can pair this file with older ones;
   // the app then runs without the Feedback button (hidden in index.html).
-  if (F && CONFIG.feedbackKey && $('feedbackBtn') && $('feedback')) wireFeedback();
+  if (F && CONFIG.feedbackKey && $('feedbackBtn') && $('fbName')) wireFeedback();
   function wireFeedback() {
     $('feedbackBtn').hidden = false;
     $('feedbackBtn').addEventListener('click', openFeedback);
     $('fbText').addEventListener('input', saveFeedback);
+    for (const id of ['fbName', 'fbEmail']) $(id).addEventListener('input', saveSender);
     $('fbSend').addEventListener('click', sendFeedback);
     $('fbClear').addEventListener('click', () => { $('fbText').value = ''; saveFeedback(); $('fbText').focus(); });
     $('fbClose').addEventListener('click', () => $('feedback').close());

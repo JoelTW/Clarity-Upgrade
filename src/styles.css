@@ -197,6 +197,8 @@ body.home .steps-nav,body.home .bottom,body.home .progress-meta,body.home .bar,b
 .feedback[open]{display:grid;gap:12px}
 .feedback::backdrop{background:#0008}
 .fb-status{font-size:14px;overflow-wrap:anywhere}.fb-status:empty{display:none}
+.fb-who{display:grid;gap:12px}.fb-who .label{display:block;margin-bottom:6px}
+@media(min-width:520px){.fb-who{grid-template-columns:1fr 1fr}}
 .fb-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .fb-actions .primary{grid-column:1/-1}.fb-actions [aria-disabled=true]{opacity:.6}
 

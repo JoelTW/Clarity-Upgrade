@@ -14,7 +14,7 @@ The site is public. Search engines are asked not to index it (robots meta
 tag), and `src/guard.js` turns away browsers that say they are bots, but the
 files themselves can still be requested by anyone with the URL.
 
-The Feedback button sends the typed text, an optional reply address, the screen
+The Feedback button sends the typed text, an optional name and reply address, the screen
 name, the sections in view, app version and kind of device to Web3Forms, which
 emails it. It never sends job details. `feedbackKey` in `src/data.js` is that
 service's access key and is made to be public. Without a connection the feedback

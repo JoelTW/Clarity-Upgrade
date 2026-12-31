@@ -39,8 +39,9 @@
     };
   }
 
-  function payload(key, mail, email) {
+  function payload(key, mail, email, name = '') {
     const out = { access_key: key, from_name: 'Clarity II app', subject: mail.subject, message: mail.body };
+    if (name.trim()) out.name = name.trim();
     if (email.trim()) out.email = email.trim(); // the service makes this the reply-to
     return out;
   }
